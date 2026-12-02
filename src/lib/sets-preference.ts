@@ -7,7 +7,7 @@
 import Storage from 'expo-sqlite/kv-store';
 import { useSyncExternalStore } from 'react';
 
-export const SET_SECONDS_OPTIONS = [30, 45, 60] as const;
+export const SET_SECONDS_OPTIONS = [30, 60] as const;
 export const DEFAULT_SET_SECONDS = 60;
 
 /** How routines are built: in sets of `setSeconds` per side, or with `sets` off, one hold each. */

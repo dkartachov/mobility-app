@@ -45,12 +45,10 @@ const MODES: [string, RoutineOptions][] = [
   ]),
 ];
 
-/** Exact when whole steps add up to the time, otherwise (45 s sets) within half a set. */
+/** Every set length divides a minute, so routines come to exactly their length. */
 function expectFills(steps: WorkoutStep[], minutes: number, options: RoutineOptions) {
-  const unit = options.sets ? options.setSeconds : 60;
-  const seconds = stepsSeconds(steps);
-  if (60 % unit === 0) expect(seconds).toBe(minutes * 60);
-  else expect(Math.abs(seconds - minutes * 60)).toBeLessThanOrEqual(unit / 2);
+  expect(60 % (options.sets ? options.setSeconds : 60)).toBe(0);
+  expect(stepsSeconds(steps)).toBe(minutes * 60);
 }
 
 describe.each(MODES)('buildWorkout with %s', (_, options) => {
@@ -194,13 +192,13 @@ describe('exerciseSteps with sets on', () => {
   });
 
   it('holds each set for the set length', () => {
-    const steps = exerciseSteps(byId('cossack-squat'), 22 * 60, { sets: true, setSeconds: 45 });
-    expect(steps.map((step) => step.durationSeconds)).toEqual([45, 45, 45]);
+    const steps = exerciseSteps(byId('cossack-squat'), 22 * 60, { sets: true, setSeconds: 30 });
+    expect(steps.map((step) => step.durationSeconds)).toEqual([30, 30, 30]);
   });
 
   it('does fewer sets when time is running out', () => {
     expect(exerciseSteps(byId('cossack-squat'), 120, SETS_OPTIONS)).toHaveLength(2);
-    expect(exerciseSteps(byId('cossack-squat'), 90, { sets: true, setSeconds: 45 })).toHaveLength(2);
+    expect(exerciseSteps(byId('cossack-squat'), 60, { sets: true, setSeconds: 30 })).toHaveLength(2);
     expect(exerciseSteps(byId('pigeon-stretch'), 180, SETS_OPTIONS)).toEqual([
       { exercise: byId('pigeon-stretch'), durationSeconds: 60, side: 1 },
       { exercise: byId('pigeon-stretch'), durationSeconds: 60, side: 2 },

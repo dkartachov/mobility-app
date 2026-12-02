@@ -116,8 +116,7 @@ export function exerciseSteps(
 /**
  * Fills `minutes` with random exercises from `library` (see `exerciseSteps`). No exercise repeats
  * until the whole library has been used, and the same exercise never appears twice in a row (unless
- * the library only has one). It comes to exactly `minutes` when whole steps can add up to it;
- * otherwise (45 second sets) to within half a set.
+ * the library only has one). It comes to exactly `minutes` whenever whole steps can add up to it.
  */
 export function buildWorkout(
   minutes: number,
