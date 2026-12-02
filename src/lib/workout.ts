@@ -55,18 +55,56 @@ export function filterExercises({ positions, equipment, types }: WorkoutFilters)
 }
 
 /**
- * The steps for one exercise, given `minutesLeft` in the routine: as many of its sets as fit (at
- * least one), each a 1 minute hold per side.
+ * How routines are built. With `sets` off (the default), each exercise is one hold: 1 or 2 minutes
+ * (1 for `oneMinuteOnly` exercises), or 1 minute per side for two-sided ones. With `sets` on, each
+ * exercise is done in its `Exercise.sets` sets of `setSeconds` per side.
  */
-export function exerciseSteps(exercise: Exercise, minutesLeft: number): WorkoutStep[] {
+export type RoutineOptions = { sets: boolean; setSeconds: number };
+
+export const ONE_HOLD_OPTIONS: RoutineOptions = { sets: false, setSeconds: 60 };
+
+/** With sets off, 2-minute holds are rarer than 1-minute ones. */
+const TWO_MINUTE_CHANCE = 0.25;
+
+/** The shortest step a routine is built from: a set with sets on, a minute otherwise. */
+function stepUnit(options: RoutineOptions) {
+  return options.sets ? options.setSeconds : 60;
+}
+
+/** Total length of `steps`, in seconds. */
+export function stepsSeconds(steps: readonly WorkoutStep[]) {
+  return steps.reduce((sum, step) => sum + step.durationSeconds, 0);
+}
+
+/**
+ * The steps for one exercise, given `secondsLeft` in the routine. With sets on: as many of its sets
+ * as fit (at least one), both sides in each set. With sets off: one hold, see `RoutineOptions`.
+ */
+export function exerciseSteps(
+  exercise: Exercise,
+  secondsLeft: number,
+  options: RoutineOptions = ONE_HOLD_OPTIONS
+): WorkoutStep[] {
+  if (!options.sets) {
+    if (exercise.twoSided) {
+      return [
+        { exercise, durationSeconds: 60, side: 1 },
+        { exercise, durationSeconds: 60, side: 2 },
+      ];
+    }
+    const twoMinutes = secondsLeft >= 120 && !exercise.oneMinuteOnly && Math.random() < TWO_MINUTE_CHANCE;
+    return [{ exercise, durationSeconds: twoMinutes ? 120 : 60 }];
+  }
+
   const sides = exercise.twoSided ? 2 : 1;
-  const sets = Math.max(1, Math.min(exercise.sets ?? 1, Math.floor(minutesLeft / sides)));
+  const fit = Math.floor(secondsLeft / (options.setSeconds * sides));
+  const sets = Math.max(1, Math.min(exercise.sets ?? 1, fit));
   const steps: WorkoutStep[] = [];
   for (let set = 1; set <= sets; set++) {
     for (let side = 1; side <= sides; side++) {
       steps.push({
         exercise,
-        durationSeconds: 60,
+        durationSeconds: options.setSeconds,
         ...(exercise.twoSided && { side: side as 1 | 2 }),
         ...(sets > 1 && { set, sets }),
       });
@@ -76,34 +114,44 @@ export function exerciseSteps(exercise: Exercise, minutesLeft: number): WorkoutS
 }
 
 /**
- * Fills `minutes` with random exercises from `library`, each done in as many of its sets as fit
- * (see `exerciseSteps`). No exercise repeats until the whole
- * library has been used, and the same exercise never appears twice in a row (unless the library
- * only has one).
+ * Fills `minutes` with random exercises from `library` (see `exerciseSteps`). No exercise repeats
+ * until the whole library has been used, and the same exercise never appears twice in a row (unless
+ * the library only has one). It comes to exactly `minutes` when whole steps can add up to it;
+ * otherwise (45 second sets) to within half a set.
  */
-export function buildWorkout(minutes: number, library: readonly Exercise[] = EXERCISES): WorkoutStep[] {
+export function buildWorkout(
+  minutes: number,
+  library: readonly Exercise[] = EXERCISES,
+  options: RoutineOptions = ONE_HOLD_OPTIONS
+): WorkoutStep[] {
+  return buildSeconds(minutes * 60, library, options);
+}
+
+function buildSeconds(seconds: number, library: readonly Exercise[], options: RoutineOptions): WorkoutStep[] {
+  const unit = stepUnit(options);
   const steps: WorkoutStep[] = [];
   let unused = [...library];
-  let remaining = minutes;
+  let remaining = seconds;
 
-  while (remaining > 0) {
+  // Another step goes in while it gets closer to the time than stopping would.
+  while (remaining * 2 > unit) {
     const previous = steps.at(-1)?.exercise;
     if (unused.length === 0) unused = [...library];
     const notPrevious = (pool: readonly Exercise[]) => (pool.length > 1 ? pool.filter((e) => e !== previous) : [...pool]);
     let candidates = notPrevious(unused);
-    if (remaining < 2) {
+    if (remaining < 2 * unit) {
       // Prefer an unused one-sided exercise, then a reused one, rather than overshooting the time.
-      const oneMinute = candidates.filter((e) => !e.twoSided);
-      const anyOneMinute = notPrevious(library).filter((e) => !e.twoSided);
-      if (oneMinute.length > 0) candidates = oneMinute;
-      else if (anyOneMinute.length > 0) candidates = anyOneMinute;
+      const oneSided = candidates.filter((e) => !e.twoSided);
+      const anyOneSided = notPrevious(library).filter((e) => !e.twoSided);
+      if (oneSided.length > 0) candidates = oneSided;
+      else if (anyOneSided.length > 0) candidates = anyOneSided;
     }
     const exercise = pickRandom(candidates);
     unused = unused.filter((e) => e !== exercise);
 
-    const added = exerciseSteps(exercise, remaining);
+    const added = exerciseSteps(exercise, remaining, options);
     steps.push(...added);
-    remaining -= added.reduce((sum, step) => sum + step.durationSeconds, 0) / 60;
+    remaining -= stepsSeconds(added);
   }
 
   return steps;
@@ -113,8 +161,8 @@ export function buildWorkout(minutes: number, library: readonly Exercise[] = EXE
 export const WIND_DOWN_EXERCISES = getExercises(WIND_DOWN_EXERCISE_IDS);
 
 /** A low intensity workout for after training, from `WIND_DOWN_EXERCISES`. */
-export function buildWindDownWorkout(minutes: number): WorkoutStep[] {
-  return buildWorkout(minutes, WIND_DOWN_EXERCISES);
+export function buildWindDownWorkout(minutes: number, options: RoutineOptions = ONE_HOLD_OPTIONS): WorkoutStep[] {
+  return buildWorkout(minutes, WIND_DOWN_EXERCISES, options);
 }
 
 /** Share of a focus workout's minutes given to exercises for other areas, for variety. */
@@ -135,42 +183,48 @@ export function buildFocusWorkout(
   minutes: number,
   areas: readonly ScoreArea[],
   tests: readonly string[] = [],
-  library: readonly Exercise[] = EXERCISES
+  library: readonly Exercise[] = EXERCISES,
+  options: RoutineOptions = ONE_HOLD_OPTIONS
 ): WorkoutStep[] {
-  if (areas.length === 0) return buildWorkout(minutes, library);
-  let focusMinutes = minutes - Math.round(minutes * FOCUS_VARIETY_SHARE);
+  if (areas.length === 0) return buildWorkout(minutes, library, options);
+  // Shares are worked out in whole steps (minutes, or sets with sets on), so the parts add up.
+  const unit = stepUnit(options);
+  const roundTo = (seconds: number) => Math.round(seconds / unit) * unit;
+  const ceilTo = (seconds: number) => Math.ceil(seconds / unit) * unit;
+  const total = minutes * 60;
+  let focusSeconds = total - roundTo(total * FOCUS_VARIETY_SHARE);
   const used = new Set<Exercise>();
   const parts: WorkoutStep[][] = [];
-  /** Adds a part of about `partMinutes` and returns how long it came to: a minute over when only two-sided exercises were left for an odd minute. */
-  const build = (partMinutes: number, pool: readonly Exercise[]) => {
-    const steps = buildWorkout(partMinutes, pool);
+  /** Adds a part of about `partSeconds` and returns how long it came to: a step over when only two-sided exercises were left for an odd step. */
+  const build = (partSeconds: number, pool: readonly Exercise[]) => {
+    const steps = buildSeconds(partSeconds, pool, options);
     steps.forEach((step) => used.add(step.exercise));
     parts.push(steps);
-    return steps.reduce((sum, step) => sum + step.durationSeconds, 0) / 60;
+    return stepsSeconds(steps);
   };
-  let builtMinutes = 0;
+  let builtSeconds = 0;
   areas.forEach((area, i) => {
-    const share = Math.ceil(focusMinutes / (areas.length - i));
+    const share = ceilTo(focusSeconds / (areas.length - i));
     const forArea = library.filter((e) => e.areas.includes(area));
     const unused = () => forArea.filter((e) => !used.has(e));
 
     const areaTests = FLEXIBILITY_TESTS.filter((test) => test.area === area && tests.includes(test.id));
     const trainsMovement = (e: Exercise) => areaTests.some((test) => e.trains?.includes(test.id));
     const forMovement = unused().filter(trainsMovement);
-    let areaMinutes = 0;
-    if (forMovement.length && share > 0) areaMinutes += build(Math.ceil(share * FOCUS_MOVEMENT_SHARE), forMovement);
-    if (share > areaMinutes) {
+    let areaSeconds = 0;
+    if (forMovement.length && share > 0) areaSeconds += build(ceilTo(share * FOCUS_MOVEMENT_SHARE), forMovement);
+    if (share > areaSeconds) {
       // The rest of the area's time goes to its other movements, when it has any left.
       const otherMovements = unused().filter((e) => !trainsMovement(e));
       const rest = otherMovements.length ? otherMovements : unused();
-      areaMinutes += build(share - areaMinutes, rest.length ? rest : forArea.length ? forArea : library);
+      areaSeconds += build(share - areaSeconds, rest.length ? rest : forArea.length ? forArea : library);
     }
-    // A part that ran over takes its extra minute from the parts after it, keeping the total exact.
-    focusMinutes -= areaMinutes;
-    builtMinutes += areaMinutes;
+    // A part that ran over takes its extra time from the parts after it, keeping the total exact.
+    focusSeconds -= areaSeconds;
+    builtSeconds += areaSeconds;
   });
   const others = library.filter((e) => !e.areas.some((area) => areas.includes(area)));
-  if (minutes > builtMinutes) parts.push(buildWorkout(minutes - builtMinutes, others.length ? others : library));
+  if (total > builtSeconds) parts.push(buildSeconds(total - builtSeconds, others.length ? others : library, options));
   return shuffleExercises(parts.flat());
 }
 

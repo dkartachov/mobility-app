@@ -23,6 +23,7 @@ import { isBackupConfigured, useBackupState } from '@/lib/backup';
 import { useCanSendFeedback } from '@/lib/feedback';
 import { resetInstructions } from '@/lib/instructions';
 import { requestNotificationPermission } from '@/lib/reminders';
+import { SET_SECONDS_OPTIONS, setSetSeconds, setSetsEnabled, useSetsPreference } from '@/lib/sets-preference';
 import { setSoundEffectsEnabled, useSoundEffectsEnabled } from '@/lib/sound-preference';
 import { setTestRemindersEnabled, useTestRemindersEnabled } from '@/lib/test-reminder-preference';
 import {
@@ -44,6 +45,7 @@ export default function SettingsScreen() {
   const timeoutSeconds = useTimeoutSeconds();
   const testRemindersEnabled = useTestRemindersEnabled();
   const soundEffectsEnabled = useSoundEffectsEnabled();
+  const setsPreference = useSetsPreference();
   const theme = useTheme();
   const { offline } = useBackupState();
   const canSendFeedback = useCanSendFeedback();
@@ -111,6 +113,46 @@ export default function SettingsScreen() {
                 />
               ))}
             </View>
+          </Card>
+        </View>
+
+        <View style={styles.section}>
+          <ThemedText type="eyebrow" themeColor="textSecondary" accessibilityRole="header">
+            Experimental
+          </ThemedText>
+          <Card style={styles.card}>
+            <View style={styles.rowTitle}>
+              <IconBadge name={{ ios: 'repeat', android: 'repeat' }} size={32} />
+              <View style={styles.rowText}>
+                <ThemedText type="smallBold">Sets</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  Routines do fewer exercises, in several sets each
+                </ThemedText>
+              </View>
+              <Switch
+                value={setsPreference.enabled}
+                onValueChange={setSetsEnabled}
+                trackColor={{ true: theme.tint, false: theme.backgroundSelected }}
+                accessibilityLabel="Sets"
+              />
+            </View>
+            {setsPreference.enabled && (
+              <View style={styles.subsetting}>
+                <ThemedText type="small" themeColor="textSecondary">
+                  Set length
+                </ThemedText>
+                <View style={styles.row} accessibilityRole="radiogroup" accessibilityLabel="Set length">
+                  {SET_SECONDS_OPTIONS.map((seconds) => (
+                    <Chip
+                      key={seconds}
+                      label={formatTimeoutLength(seconds)}
+                      selected={setsPreference.setSeconds === seconds}
+                      onPress={() => setSetSeconds(seconds)}
+                    />
+                  ))}
+                </View>
+              </View>
+            )}
           </Card>
         </View>
 
@@ -232,6 +274,9 @@ const styles = StyleSheet.create({
   },
   rowText: {
     flex: 1,
+  },
+  subsetting: {
+    gap: Spacing.two,
   },
   row: {
     flexDirection: 'row',

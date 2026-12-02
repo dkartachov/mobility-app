@@ -135,11 +135,17 @@ export type Exercise = {
   /** Shown in place of the photo on the exercise and workout screens. */
   animation?: Clip3D;
   /**
-   * How many 1 minute sets (per side) generated routines give it, back to back, fewer when the
-   * routine is running out of time. 1 when not set: small joint, neck and warm-up moves stay at 1.
+   * With the experimental sets setting on: how many sets (per side) generated routines give it,
+   * back to back, fewer when the routine is running out of time. 1 when not set: small joint, neck
+   * and warm-up moves stay at 1.
    */
   sets?: number;
-  /** Done on each side in turn, a set per side, alternating sides when there are several sets. */
+  /** With sets off: always held for 1 minute in generated workouts, never 2. */
+  oneMinuteOnly?: boolean;
+  /**
+   * Done on each side in turn: 1 minute per side with sets off; with sets on, a set per side,
+   * alternating sides when there are several sets.
+   */
   twoSided?: boolean;
   /** Moved through continuously rather than held still. Passive otherwise. */
   active?: boolean;
@@ -212,6 +218,7 @@ const ALL_EXERCISES: Exercise[] = [
     easterEgg: { photo: require('@/assets/images/exercises/downward-dog.jpg'), caption: 'Demonstrated by Charlie' },
     animation: DOWNWARD_FACING_DOG_3D,
     sets: 2,
+    oneMinuteOnly: true,
   },
   {
     id: 'the-sagittarius',
@@ -312,6 +319,7 @@ const ALL_EXERCISES: Exercise[] = [
     animation: ACTIVE_PANCAKE_3D,
     active: true,
     sets: 3,
+    oneMinuteOnly: true,
   },
   {
     id: 'half-spinal-twist',
@@ -378,6 +386,7 @@ const ALL_EXERCISES: Exercise[] = [
     animation: REVERSE_SCORPION_3D,
     active: true,
     sets: 3,
+    oneMinuteOnly: true,
   },
   {
     id: 'blackburn',
@@ -395,6 +404,7 @@ const ALL_EXERCISES: Exercise[] = [
     animation: BLACKBURN_3D,
     active: true,
     sets: 3,
+    oneMinuteOnly: true,
   },
   {
     id: 'manual-extensor-forearm-stretch',
@@ -427,6 +437,7 @@ const ALL_EXERCISES: Exercise[] = [
     animation: DOWNWARD_FACING_DOG_TO_COBRA_3D,
     active: true,
     sets: 3,
+    oneMinuteOnly: true,
   },
   {
     id: 'squat-to-stand',
@@ -444,6 +455,7 @@ const ALL_EXERCISES: Exercise[] = [
     animation: SQUAT_TO_STAND_3D,
     active: true,
     sets: 3,
+    oneMinuteOnly: true,
   },
   {
     id: 'bottom-squat-rotation',
@@ -461,6 +473,7 @@ const ALL_EXERCISES: Exercise[] = [
     animation: BOTTOM_SQUAT_ROTATION_3D,
     active: true,
     sets: 3,
+    oneMinuteOnly: true,
   },
   {
     id: 'half-twisted-lizard',
@@ -561,6 +574,7 @@ const ALL_EXERCISES: Exercise[] = [
     animation: THREE_LEGGED_DOWNWARD_FACING_DOG_3D,
     active: true,
     sets: 3,
+    oneMinuteOnly: true,
   },
   {
     id: 'cobra-to-prayer',
@@ -578,6 +592,7 @@ const ALL_EXERCISES: Exercise[] = [
     animation: COBRA_TO_PRAYER_3D,
     active: true,
     sets: 3,
+    oneMinuteOnly: true,
   },
   {
     id: 'scap-mobilization',
@@ -594,6 +609,7 @@ const ALL_EXERCISES: Exercise[] = [
     animation: SCAP_MOBILIZATION_3D,
     active: true,
     sets: 3,
+    oneMinuteOnly: true,
   },
   {
     id: 'ankle-mobilization',
@@ -656,6 +672,7 @@ const ALL_EXERCISES: Exercise[] = [
     photo: require('@/assets/images/exercises/wrist-rocks.png'),
     animation: WRIST_ROCKS_3D,
     active: true,
+    oneMinuteOnly: true,
   },
   {
     id: 'finger-tendon-glides',
@@ -671,6 +688,7 @@ const ALL_EXERCISES: Exercise[] = [
     photo: require('@/assets/images/exercises/finger-tendon-glides.png'),
     animation: FINGER_TENDON_GLIDES_3D,
     active: true,
+    oneMinuteOnly: true,
   },
   {
     id: 'sleeper-stretch',
@@ -719,6 +737,7 @@ const ALL_EXERCISES: Exercise[] = [
     animation: FLOOR_ANGELS_3D,
     active: true,
     sets: 3,
+    oneMinuteOnly: true,
   },
   {
     id: 'open-book',
@@ -752,6 +771,7 @@ const ALL_EXERCISES: Exercise[] = [
     animation: CAT_COW_3D,
     active: true,
     sets: 2,
+    oneMinuteOnly: true,
   },
   {
     id: 'frog-stretch',
@@ -802,6 +822,7 @@ const ALL_EXERCISES: Exercise[] = [
     animation: NINETY_TO_NINETY_ROTATIONS_3D,
     active: true,
     sets: 3,
+    oneMinuteOnly: true,
   },
   {
     id: 'seated-straddle-side-bend',
@@ -852,6 +873,7 @@ const ALL_EXERCISES: Exercise[] = [
     animation: SHOULDER_PASS_THROUGHS_3D,
     active: true,
     sets: 3,
+    oneMinuteOnly: true,
   },
   {
     id: 'cross-body-shoulder-stretch',
@@ -915,6 +937,7 @@ const ALL_EXERCISES: Exercise[] = [
     photo: require('@/assets/images/exercises/reverse-tabletop.png'),
     animation: REVERSE_TABLETOP_3D,
     sets: 2,
+    oneMinuteOnly: true,
   },
   {
     id: 'behind-the-back-chest-opener',
@@ -981,6 +1004,7 @@ const ALL_EXERCISES: Exercise[] = [
     animation: COSSACK_SQUAT_3D,
     active: true,
     sets: 3,
+    oneMinuteOnly: true,
   },
   {
     id: 'worlds-greatest-stretch',
@@ -1015,6 +1039,7 @@ const ALL_EXERCISES: Exercise[] = [
     animation: FROG_ROCKS_3D,
     active: true,
     sets: 3,
+    oneMinuteOnly: true,
   },
   {
     id: 'couch-stretch',
@@ -1118,6 +1143,7 @@ const ALL_EXERCISES: Exercise[] = [
     animation: ELEPHANT_WALK_3D,
     active: true,
     sets: 3,
+    oneMinuteOnly: true,
   },
   {
     id: 'seated-pike-stretch',
@@ -1149,6 +1175,7 @@ const ALL_EXERCISES: Exercise[] = [
     photo: require('@/assets/images/exercises/seated-shoulder-extension.png'),
     animation: SEATED_SHOULDER_EXTENSION_3D,
     sets: 2,
+    oneMinuteOnly: true,
   },
   {
     id: 'lying-knee-hug',
@@ -1269,6 +1296,7 @@ const ALL_EXERCISES: Exercise[] = [
     animation: CUBAN_ROTATION_3D,
     active: true,
     sets: 3,
+    oneMinuteOnly: true,
   },
   {
     id: 'seated-hip-internal-rotation',
@@ -1340,6 +1368,7 @@ const ALL_EXERCISES: Exercise[] = [
     animation: WINDSHIELD_WIPERS_WITH_KNEE_LIFT_3D,
     active: true,
     sets: 3,
+    oneMinuteOnly: true,
   },
 ];
 

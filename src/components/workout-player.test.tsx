@@ -75,23 +75,32 @@ describe('workout player sets', () => {
     );
   }
 
-  it('counts exercises rather than sets, shows the set, and skips a whole exercise at a time', async () => {
+  it('counts exercises rather than sets, shows the set and side, and steps through each one', async () => {
     await renderSets();
+    const next = () => fireEvent.press(screen.getByRole('button', { name: 'Next exercise' }));
     expect(screen.getByText('Exercise 1 of 3')).toBeTruthy();
     expect(screen.getByText('Set 1 of 2')).toBeTruthy();
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Next exercise' }));
+    await next();
+    expect(screen.getByText('Exercise 1 of 3')).toBeTruthy();
+    expect(screen.getByText('Set 2 of 2')).toBeTruthy();
+
+    await next();
     expect(screen.getByText('Exercise 2 of 3')).toBeTruthy();
     expect(screen.getByText(pigeon.name)).toBeTruthy();
     expect(screen.getByText('Set 1 of 2')).toBeTruthy();
     expect(screen.getByText('Side 1 of 2')).toBeTruthy();
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Next exercise' }));
-    expect(screen.getByText('Exercise 3 of 3')).toBeTruthy();
-    expect(screen.queryByText(/^Set /)).toBeNull();
+    await next();
+    expect(screen.getByText('Set 1 of 2')).toBeTruthy();
+    expect(screen.getByText('Side 2 of 2')).toBeTruthy();
+
+    await next();
+    expect(screen.getByText('Set 2 of 2')).toBeTruthy();
+    expect(screen.getByText('Side 1 of 2')).toBeTruthy();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Previous exercise' }));
-    expect(screen.getByText('Exercise 2 of 3')).toBeTruthy();
-    expect(screen.getByText('Side 1 of 2')).toBeTruthy();
+    expect(screen.getByText('Set 1 of 2')).toBeTruthy();
+    expect(screen.getByText('Side 2 of 2')).toBeTruthy();
   });
 });

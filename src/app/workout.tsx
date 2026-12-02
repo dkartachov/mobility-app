@@ -26,6 +26,7 @@ import { useCanSendFeedback } from '@/lib/feedback';
 import { getFastWorkouts } from '@/lib/dev-settings';
 import { milestoneReached } from '@/lib/milestones';
 import { countWorkoutForReminderPrompt } from '@/lib/reminder-prompt';
+import { getSetsPreference } from '@/lib/sets-preference';
 import {
   BUFFER_SECONDS,
   DAILY_MINUTES,
@@ -88,12 +89,14 @@ export default function WorkoutScreen() {
   const [steps, setSteps] = useState<WorkoutStep[] | null>(null);
   useEffect(() => {
     const timer = setTimeout(() => {
+      const { enabled, setSeconds } = getSetsPreference();
+      const options = { sets: enabled, setSeconds };
       const built =
         routine === 'focus'
-          ? buildFocusWorkout(totalMinutes, parseAreas(params.areas), parseTests(params.tests))
+          ? buildFocusWorkout(totalMinutes, parseAreas(params.areas), parseTests(params.tests), undefined, options)
           : routine === 'wind-down'
-            ? buildWindDownWorkout(totalMinutes)
-            : buildWorkout(totalMinutes, filterExercises(getWorkoutFilters()));
+            ? buildWindDownWorkout(totalMinutes, options)
+            : buildWorkout(totalMinutes, filterExercises(getWorkoutFilters()), options);
       setSteps(fast ? built.map((step) => ({ ...step, durationSeconds: FAST_STEP_SECONDS })) : built);
     });
     return () => clearTimeout(timer);

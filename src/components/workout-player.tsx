@@ -113,8 +113,7 @@ export function WorkoutPlayer({
   const exerciseNumber = starts.filter((start) => start <= state.index).length;
   const exerciseStart = starts[exerciseNumber - 1];
   const exerciseEnd = starts[exerciseNumber] ?? steps.length;
-  // The finish button stands in for skipping ahead anywhere in the last exercise.
-  const isLast = exerciseNumber === exerciseCount;
+  const isLast = state.index === steps.length - 1;
   const finished = state.phase === 'finished';
   const phaseTotalMs =
     state.phase === 'buffer' ? stepBufferMs(step, bufferMs, sideSwitchBufferMs) : step.durationSeconds * 1000;
@@ -249,13 +248,8 @@ export function WorkoutPlayer({
             label="Previous exercise"
             icon={{ ios: 'chevron.left', android: 'chevron_left' }}
             disabled={state.index === 0}
-            // Back to the start of this exercise, or to the one before when already there.
-            onPress={() =>
-              dispatch({
-                type: 'goTo',
-                index: state.index > exerciseStart ? exerciseStart : (starts[exerciseNumber - 2] ?? 0),
-              })
-            }
+            // Steps through sides and sets one at a time, like the next button.
+            onPress={() => dispatch({ type: 'goTo', index: state.index - 1 })}
           />
           <ControlButton
             label="Reset timer"
@@ -283,7 +277,7 @@ export function WorkoutPlayer({
             <ControlButton
               label="Next exercise"
               icon={{ ios: 'chevron.right', android: 'chevron_right' }}
-              onPress={() => dispatch({ type: 'goTo', index: exerciseEnd })}
+              onPress={() => dispatch({ type: 'goTo', index: state.index + 1 })}
             />
           )}
         </View>
