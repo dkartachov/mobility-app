@@ -601,6 +601,7 @@ const ALL_EXERCISES: Exercise[] = [
     animation: ANKLE_MOBILIZATION_3D,
     twoSided: true,
     active: true,
+    singleSet: true,
   },
   {
     id: 'manual-flexor-forearm-stretch',
