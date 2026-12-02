@@ -58,7 +58,7 @@ describe('workout player sets', () => {
     { exercise: pigeon, durationSeconds: 60, side: 2 as const, set: 1, sets: 2 },
     { exercise: pigeon, durationSeconds: 60, side: 1 as const, set: 2, sets: 2 },
     { exercise: pigeon, durationSeconds: 60, side: 2 as const, set: 2, sets: 2 },
-    { exercise: butterfly, durationSeconds: 120 },
+    { exercise: butterfly, durationSeconds: 60 },
   ];
 
   async function renderSets() {

@@ -43,12 +43,10 @@ describe('buildWorkout', () => {
     }
   });
 
-  it('holds for 1 minute, or 2 for long holds', () => {
+  it('only has 1 minute holds', () => {
     for (let i = 0; i < RUNS; i++) {
-      for (const step of buildWorkout(22)) {
-        expect([60, 120]).toContain(step.durationSeconds);
-        if (step.exercise.holdMinutes !== 2) expect(step.durationSeconds).toBe(60);
-      }
+      for (const step of buildWorkout(22)) expect(step.durationSeconds).toBe(60);
+      for (const step of buildWindDownWorkout(22)) expect(step.durationSeconds).toBe(60);
     }
   });
 
@@ -144,9 +142,11 @@ describe('exerciseSteps', () => {
     ]);
   });
 
-  it('holds a long hold once for 2 minutes, or 1 when only 1 is left', () => {
-    expect(exerciseSteps(byId('pancake'), 22)).toEqual([{ exercise: byId('pancake'), durationSeconds: 120 }]);
-    expect(exerciseSteps(byId('pancake'), 1)).toEqual([{ exercise: byId('pancake'), durationSeconds: 60 }]);
+  it('does deep holds in 1 minute sets rather than one long hold', () => {
+    expect(exerciseSteps(byId('pancake'), 22)).toEqual([
+      { exercise: byId('pancake'), durationSeconds: 60, set: 1, sets: 2 },
+      { exercise: byId('pancake'), durationSeconds: 60, set: 2, sets: 2 },
+    ]);
   });
 
   it('keeps single-set exercises at one set', () => {

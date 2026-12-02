@@ -135,16 +135,10 @@ export type Exercise = {
   /** Shown in place of the photo on the exercise and workout screens. */
   animation?: Clip3D;
   /**
-   * How many sets generated routines give it, back to back (fewer when the routine is running out
-   * of time). 1 when not set. Repetition-based drills and stretches that build over a few rounds get
-   * more; long holds that keep deepening, and small joint or neck stretches, stay at 1.
+   * How many 1 minute sets (per side) generated routines give it, back to back, fewer when the
+   * routine is running out of time. 1 when not set: small joint, neck and warm-up moves stay at 1.
    */
   sets?: number;
-  /**
-   * How long each set is held, per side: 1 minute when not set. 2 is for single-set holds that keep
-   * deepening the longer you stay in them; they drop to 1 minute when there isn't time left for 2.
-   */
-  holdMinutes?: 1 | 2;
   /** Done on each side in turn, a set per side, alternating sides when there are several sets. */
   twoSided?: boolean;
   /** Moved through continuously rather than held still. Passive otherwise. */
@@ -183,7 +177,7 @@ const ALL_EXERCISES: Exercise[] = [
     ],
     photo: require('@/assets/images/exercises/butterfly.png'),
     animation: BUTTERFLY_3D,
-    holdMinutes: 2,
+    sets: 2,
   },
   {
     id: 'bottom-squat',
@@ -199,7 +193,7 @@ const ALL_EXERCISES: Exercise[] = [
     ],
     photo: require('@/assets/images/exercises/bottom-squat.png'),
     animation: BOTTOM_SQUAT_3D,
-    holdMinutes: 2,
+    sets: 2,
   },
   {
     id: 'downward-facing-dog',
@@ -300,7 +294,7 @@ const ALL_EXERCISES: Exercise[] = [
     ],
     photo: require('@/assets/images/exercises/pancake.png'),
     animation: PANCAKE_3D,
-    holdMinutes: 2,
+    sets: 2,
   },
   {
     id: 'active-pancake',
@@ -515,7 +509,7 @@ const ALL_EXERCISES: Exercise[] = [
     ],
     photo: require('@/assets/images/exercises/prayer-pose.png'),
     animation: PRAYER_POSE_3D,
-    holdMinutes: 2,
+    sets: 2,
   },
   {
     id: 'knight-stretch',
@@ -707,7 +701,7 @@ const ALL_EXERCISES: Exercise[] = [
     ],
     photo: require('@/assets/images/exercises/puppy-pose.png'),
     animation: PUPPY_POSE_3D,
-    holdMinutes: 2,
+    sets: 2,
   },
   {
     id: 'floor-angels',
@@ -773,7 +767,7 @@ const ALL_EXERCISES: Exercise[] = [
     ],
     photo: require('@/assets/images/exercises/frog-stretch.png'),
     animation: FROG_STRETCH_3D,
-    holdMinutes: 2,
+    sets: 2,
   },
   {
     id: 'lizard-pose',
@@ -935,7 +929,7 @@ const ALL_EXERCISES: Exercise[] = [
     ],
     photo: require('@/assets/images/exercises/behind-the-back-chest-opener.png'),
     animation: BEHIND_THE_BACK_CHEST_OPENER_3D,
-    holdMinutes: 2,
+    sets: 2,
   },
   {
     id: 'hip-circles',
@@ -1053,7 +1047,7 @@ const ALL_EXERCISES: Exercise[] = [
     ],
     photo: require('@/assets/images/exercises/standing-forward-fold.png'),
     animation: STANDING_FORWARD_FOLD_3D,
-    holdMinutes: 2,
+    sets: 2,
   },
   {
     id: 'pyramid-stretch',
@@ -1139,7 +1133,7 @@ const ALL_EXERCISES: Exercise[] = [
     ],
     photo: require('@/assets/images/exercises/seated-pike-stretch.png'),
     animation: SEATED_PIKE_STRETCH_3D,
-    holdMinutes: 2,
+    sets: 2,
   },
   {
     id: 'seated-shoulder-extension',
@@ -1186,7 +1180,7 @@ const ALL_EXERCISES: Exercise[] = [
     ],
     photo: require('@/assets/images/exercises/horse-stance.png'),
     animation: HORSE_STANCE_3D,
-    holdMinutes: 2,
+    sets: 2,
   },
   {
     id: 'belly-down-foot-splay',
@@ -1202,7 +1196,7 @@ const ALL_EXERCISES: Exercise[] = [
     ],
     photo: require('@/assets/images/exercises/belly-down-foot-splay.png'),
     animation: BELLY_DOWN_FOOT_SPLAY_3D,
-    holdMinutes: 2,
+    sets: 2,
   },
   {
     id: 'lying-windshield-wiper-hold',

@@ -56,19 +56,17 @@ export function filterExercises({ positions, equipment, types }: WorkoutFilters)
 
 /**
  * The steps for one exercise, given `minutesLeft` in the routine: as many of its sets as fit (at
- * least one), each a hold of its `holdMinutes` per side. A long hold that doesn't fit drops to 1 minute.
+ * least one), each a 1 minute hold per side.
  */
 export function exerciseSteps(exercise: Exercise, minutesLeft: number): WorkoutStep[] {
   const sides = exercise.twoSided ? 2 : 1;
-  const preferredHold = exercise.holdMinutes ?? 1;
-  const hold = preferredHold * sides <= minutesLeft ? preferredHold : 1;
-  const sets = Math.max(1, Math.min(exercise.sets ?? 1, Math.floor(minutesLeft / (hold * sides))));
+  const sets = Math.max(1, Math.min(exercise.sets ?? 1, Math.floor(minutesLeft / sides)));
   const steps: WorkoutStep[] = [];
   for (let set = 1; set <= sets; set++) {
     for (let side = 1; side <= sides; side++) {
       steps.push({
         exercise,
-        durationSeconds: hold * 60,
+        durationSeconds: 60,
         ...(exercise.twoSided && { side: side as 1 | 2 }),
         ...(sets > 1 && { set, sets }),
       });
