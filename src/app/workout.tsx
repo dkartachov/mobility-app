@@ -89,8 +89,8 @@ export default function WorkoutScreen() {
   const [steps, setSteps] = useState<WorkoutStep[] | null>(null);
   useEffect(() => {
     const timer = setTimeout(() => {
-      const { enabled, setSeconds } = getSetsPreference();
-      const options = { sets: enabled, setSeconds };
+      const { enabled, setSeconds, setCount } = getSetsPreference();
+      const options = { sets: enabled, setSeconds, setCount };
       const built =
         routine === 'focus'
           ? buildFocusWorkout(totalMinutes, parseAreas(params.areas), parseTests(params.tests), undefined, options)

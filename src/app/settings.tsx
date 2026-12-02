@@ -23,7 +23,14 @@ import { isBackupConfigured, useBackupState } from '@/lib/backup';
 import { useCanSendFeedback } from '@/lib/feedback';
 import { resetInstructions } from '@/lib/instructions';
 import { requestNotificationPermission } from '@/lib/reminders';
-import { SET_SECONDS_OPTIONS, setSetSeconds, setSetsEnabled, useSetsPreference } from '@/lib/sets-preference';
+import {
+  SET_COUNT_OPTIONS,
+  SET_SECONDS_OPTIONS,
+  setSetCount,
+  setSetSeconds,
+  setSetsEnabled,
+  useSetsPreference,
+} from '@/lib/sets-preference';
 import { setSoundEffectsEnabled, useSoundEffectsEnabled } from '@/lib/sound-preference';
 import { setTestRemindersEnabled, useTestRemindersEnabled } from '@/lib/test-reminder-preference';
 import {
@@ -226,6 +233,23 @@ export default function SettingsScreen() {
                 accessibilityLabel="Sets"
               />
             </View>
+            {setsPreference.enabled && (
+              <View style={styles.subsetting}>
+                <ThemedText type="small" themeColor="textSecondary">
+                  Sets per exercise
+                </ThemedText>
+                <View style={styles.row} accessibilityRole="radiogroup" accessibilityLabel="Sets per exercise">
+                  {SET_COUNT_OPTIONS.map((count) => (
+                    <Chip
+                      key={count}
+                      label={String(count)}
+                      selected={setsPreference.setCount === count}
+                      onPress={() => setSetCount(count)}
+                    />
+                  ))}
+                </View>
+              </View>
+            )}
             {setsPreference.enabled && (
               <View style={styles.subsetting}>
                 <ThemedText type="small" themeColor="textSecondary">

@@ -57,11 +57,11 @@ export function filterExercises({ positions, equipment, types }: WorkoutFilters)
 /**
  * How routines are built. With `sets` off (the default), each exercise is one hold: 1 or 2 minutes
  * (1 for `oneMinuteOnly` exercises), or 1 minute per side for two-sided ones. With `sets` on, each
- * exercise is done in its `Exercise.sets` sets of `setSeconds` per side.
+ * exercise is done in `setCount` sets (1 for `singleSet` exercises) of `setSeconds` per side.
  */
-export type RoutineOptions = { sets: boolean; setSeconds: number };
+export type RoutineOptions = { sets: boolean; setSeconds: number; setCount: number };
 
-export const ONE_HOLD_OPTIONS: RoutineOptions = { sets: false, setSeconds: 60 };
+export const ONE_HOLD_OPTIONS: RoutineOptions = { sets: false, setSeconds: 60, setCount: 2 };
 
 /** With sets off, 2-minute holds are rarer than 1-minute ones. */
 const TWO_MINUTE_CHANCE = 0.25;
@@ -98,7 +98,7 @@ export function exerciseSteps(
 
   const sides = exercise.twoSided ? 2 : 1;
   const fit = Math.floor(secondsLeft / (options.setSeconds * sides));
-  const sets = Math.max(1, Math.min(exercise.sets ?? 1, fit));
+  const sets = Math.max(1, Math.min(exercise.singleSet ? 1 : options.setCount, fit));
   const steps: WorkoutStep[] = [];
   for (let set = 1; set <= sets; set++) {
     for (let side = 1; side <= sides; side++) {

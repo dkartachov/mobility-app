@@ -9,7 +9,7 @@ import {
 } from '@/data/exercises';
 import type { ScoreArea } from '@/data/mobility-score';
 import { FLEXIBILITY_TESTS } from '@/data/mobility-tests';
-import { SET_SECONDS_OPTIONS } from '@/lib/sets-preference';
+import { SET_COUNT_OPTIONS, SET_SECONDS_OPTIONS } from '@/lib/sets-preference';
 
 import {
   buildFocusWorkout,
@@ -34,15 +34,18 @@ function exercisesInOrder(steps: WorkoutStep[]) {
 
 const byId = (id: string) => EXERCISES.find((exercise) => exercise.id === id)!;
 
-const SETS_OPTIONS: RoutineOptions = { sets: true, setSeconds: 60 };
+const SETS_OPTIONS: RoutineOptions = { sets: true, setSeconds: 60, setCount: 2 };
+const THREE_SETS: RoutineOptions = { ...SETS_OPTIONS, setCount: 3 };
 
-/** Every way a routine can be built: sets off, and sets on at each set length. */
+/** Every way a routine can be built: sets off, and sets on with each number and length of sets. */
 const MODES: [string, RoutineOptions][] = [
   ['sets off', ONE_HOLD_OPTIONS],
-  ...SET_SECONDS_OPTIONS.map((setSeconds): [string, RoutineOptions] => [
-    `${setSeconds} s sets`,
-    { sets: true, setSeconds },
-  ]),
+  ...SET_COUNT_OPTIONS.flatMap((setCount) =>
+    SET_SECONDS_OPTIONS.map((setSeconds): [string, RoutineOptions] => [
+      `${setCount} × ${setSeconds} s sets`,
+      { sets: true, setSeconds, setCount },
+    ])
+  ),
 ];
 
 /** Every set length divides a minute, so routines come to exactly their length. */
@@ -136,24 +139,34 @@ describe('buildWorkout with sets on', () => {
 
   it.each(SET_SECONDS_OPTIONS)('holds every set for %i seconds', (setSeconds) => {
     for (let i = 0; i < RUNS; i++) {
-      for (const step of buildWorkout(22, EXERCISES, { sets: true, setSeconds })) {
+      for (const step of buildWorkout(22, EXERCISES, { ...SETS_OPTIONS, setSeconds })) {
         expect(step.durationSeconds).toBe(setSeconds);
       }
     }
   });
 
-  it("does all of an exercise's sets back to back, never more than it has", () => {
-    for (let i = 0; i < RUNS; i++) {
-      const steps = buildWorkout(22, EXERCISES, SETS_OPTIONS);
-      steps.forEach((step, index) => {
-        const sets = step.sets ?? 1;
-        expect(sets).toBeLessThanOrEqual(step.exercise.sets ?? 1);
-        if (!continuesExercise(step)) {
-          const group = steps.slice(index, index + sets * (step.exercise.twoSided ? 2 : 1));
-          expect(group.every((s) => s.exercise === step.exercise && (s.sets ?? 1) === sets)).toBe(true);
-        }
-      });
+  it.each(SET_COUNT_OPTIONS)(
+    "does all of an exercise's sets back to back, %i at most, and 1 for single-set exercises",
+    (setCount) => {
+      for (let i = 0; i < RUNS; i++) {
+        const steps = buildWorkout(22, EXERCISES, { ...SETS_OPTIONS, setCount });
+        steps.forEach((step, index) => {
+          const sets = step.sets ?? 1;
+          expect(sets).toBeLessThanOrEqual(step.exercise.singleSet ? 1 : setCount);
+          if (!continuesExercise(step)) {
+            const group = steps.slice(index, index + sets * (step.exercise.twoSided ? 2 : 1));
+            expect(group.every((s) => s.exercise === step.exercise && (s.sets ?? 1) === sets)).toBe(true);
+          }
+        });
+      }
     }
+  );
+
+  it('fits fewer exercises in with more sets', () => {
+    const average = (setCount: number) =>
+      Array.from({ length: RUNS }, () => exercisesInOrder(buildWorkout(15, EXERCISES, { ...SETS_OPTIONS, setCount })).length)
+        .reduce((sum, count) => sum + count, 0) / RUNS;
+    expect(average(3)).toBeLessThan(average(2));
   });
 
   it('has fewer exercises than with sets off', () => {
@@ -164,7 +177,7 @@ describe('buildWorkout with sets on', () => {
 
   it('fits more exercises in with shorter sets', () => {
     const average = (setSeconds: number) =>
-      Array.from({ length: RUNS }, () => exercisesInOrder(buildWorkout(15, EXERCISES, { sets: true, setSeconds })).length)
+      Array.from({ length: RUNS }, () => exercisesInOrder(buildWorkout(15, EXERCISES, { ...SETS_OPTIONS, setSeconds })).length)
         .reduce((sum, count) => sum + count, 0) / RUNS;
     expect(average(30)).toBeGreaterThan(average(60));
   });
@@ -182,23 +195,25 @@ describe('exerciseSteps with sets on', () => {
     expect(steps.every((step) => step.sets === 2 && step.durationSeconds === 60)).toBe(true);
   });
 
-  it('does a drill in several sets', () => {
-    const steps = exerciseSteps(byId('cossack-squat'), 22 * 60, SETS_OPTIONS);
+  it('does the chosen number of sets', () => {
+    const steps = exerciseSteps(byId('cossack-squat'), 22 * 60, THREE_SETS);
     expect(steps.map(({ set, sets, side }) => ({ set, sets, side }))).toEqual([
       { set: 1, sets: 3, side: undefined },
       { set: 2, sets: 3, side: undefined },
       { set: 3, sets: 3, side: undefined },
     ]);
+    expect(exerciseSteps(byId('cossack-squat'), 22 * 60, SETS_OPTIONS)).toHaveLength(2);
+    expect(exerciseSteps(byId('pigeon-stretch'), 22 * 60, THREE_SETS)).toHaveLength(6);
   });
 
   it('holds each set for the set length', () => {
-    const steps = exerciseSteps(byId('cossack-squat'), 22 * 60, { sets: true, setSeconds: 30 });
+    const steps = exerciseSteps(byId('cossack-squat'), 22 * 60, { ...THREE_SETS, setSeconds: 30 });
     expect(steps.map((step) => step.durationSeconds)).toEqual([30, 30, 30]);
   });
 
   it('does fewer sets when time is running out', () => {
-    expect(exerciseSteps(byId('cossack-squat'), 120, SETS_OPTIONS)).toHaveLength(2);
-    expect(exerciseSteps(byId('cossack-squat'), 60, { sets: true, setSeconds: 30 })).toHaveLength(2);
+    expect(exerciseSteps(byId('cossack-squat'), 120, THREE_SETS)).toHaveLength(2);
+    expect(exerciseSteps(byId('cossack-squat'), 60, { ...THREE_SETS, setSeconds: 30 })).toHaveLength(2);
     expect(exerciseSteps(byId('pigeon-stretch'), 180, SETS_OPTIONS)).toEqual([
       { exercise: byId('pigeon-stretch'), durationSeconds: 60, side: 1 },
       { exercise: byId('pigeon-stretch'), durationSeconds: 60, side: 2 },
@@ -213,8 +228,8 @@ describe('exerciseSteps with sets on', () => {
   });
 
   it('keeps single-set exercises at one set', () => {
-    expect(exerciseSteps(byId('neck-side-stretch'), 22 * 60, SETS_OPTIONS)).toHaveLength(2);
-    expect(exerciseSteps(byId('wrist-rocks'), 22 * 60, SETS_OPTIONS)).toHaveLength(1);
+    expect(exerciseSteps(byId('neck-side-stretch'), 22 * 60, THREE_SETS)).toHaveLength(2);
+    expect(exerciseSteps(byId('wrist-rocks'), 22 * 60, THREE_SETS)).toHaveLength(1);
   });
 });
 
