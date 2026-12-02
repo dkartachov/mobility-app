@@ -33,7 +33,7 @@ import { getShortTimeouts } from '@/lib/dev-settings';
 import { haptic } from '@/lib/haptics';
 import { useColorScheme } from '@/lib/theme-preference';
 import { TIMEOUT_EXTEND_SECONDS, getTimeoutSeconds } from '@/lib/timeout-preference';
-import { SHORT_TIMEOUT_SECONDS, formatClock, type WorkoutStep } from '@/lib/workout';
+import { SHORT_TIMEOUT_SECONDS, exerciseStarts, formatClock, type WorkoutStep } from '@/lib/workout';
 import { createPlayerReducer, stepBufferMs } from '@/lib/workout-player';
 
 const TICK_MS = 250;
@@ -46,7 +46,7 @@ type WorkoutPlayerProps = {
   steps: WorkoutStep[];
   /** Get-ready countdown before each exercise. */
   bufferMs: number;
-  /** Get-ready countdown before a two-sided exercise's second side, `bufferMs` when not set. */
+  /** Get-ready countdown before switching sides or starting another set, `bufferMs` when not set. */
   sideSwitchBufferMs?: number;
   /** Accessibility label of the button on the last exercise that finishes. */
   completeLabel: string;
@@ -79,6 +79,7 @@ export function WorkoutPlayer({
 }: WorkoutPlayerProps) {
   const insets = useSafeAreaInsets();
   const [reducer] = useState(() => createPlayerReducer(steps, bufferMs, sideSwitchBufferMs));
+  const [starts] = useState(() => exerciseStarts(steps));
   const [state, dispatch] = useReducer(reducer, {
     index: 0,
     phase: 'buffer',
@@ -107,18 +108,25 @@ export function WorkoutPlayer({
   }, [ticking]);
 
   const step = steps[state.index];
-  const isLast = state.index === steps.length - 1;
+  // An exercise's sets and sides span several steps but count as one exercise.
+  const exerciseCount = starts.length;
+  const exerciseNumber = starts.filter((start) => start <= state.index).length;
+  const exerciseStart = starts[exerciseNumber - 1];
+  const exerciseEnd = starts[exerciseNumber] ?? steps.length;
+  // The finish button stands in for skipping ahead anywhere in the last exercise.
+  const isLast = exerciseNumber === exerciseCount;
   const finished = state.phase === 'finished';
   const phaseTotalMs =
     state.phase === 'buffer' ? stepBufferMs(step, bufferMs, sideSwitchBufferMs) : step.durationSeconds * 1000;
-  // A two-sided exercise spans two steps but counts as one exercise.
-  const exerciseCount = steps.filter((s) => s.side !== 2).length;
-  const exerciseNumber = steps.slice(0, state.index + 1).filter((s) => s.side !== 2).length;
   const gettingReady = state.phase === 'buffer';
-  const timerLabel = finished ? 'Done' : state.paused ? 'Paused' : gettingReady ? 'Get ready' : '';
+  // Between sets of a one-sided exercise you're resting, not getting into a new position.
+  const resting = gettingReady && state.index > exerciseStart && step.side === undefined;
+  const timerLabel = finished ? 'Done' : state.paused ? 'Paused' : resting ? 'Rest' : gettingReady ? 'Get ready' : '';
   const countdown = { totalMs: phaseTotalMs, remainingMs: state.remainingMs, running, countdown: state.countdown };
-  // A two-sided exercise's progress segment fills one half per side.
-  const segmentSpan: [number, number] = step.side === 1 ? [0, 0.5] : step.side === 2 ? [0.5, 1] : [0, 1];
+  // An exercise's progress segment fills an equal part per set and side.
+  const stepsInExercise = exerciseEnd - exerciseStart;
+  const stepInExercise = state.index - exerciseStart;
+  const segmentSpan: [number, number] = [stepInExercise / stepsInExercise, (stepInExercise + 1) / stepsInExercise];
 
   // The last seconds of a hold count down with a pulse of the clock and a tick.
   const secondsLeft = Math.ceil(state.remainingMs / 1000);
@@ -152,7 +160,7 @@ export function WorkoutPlayer({
         )}
       </View>
       <View>
-        {/* Fades in each new exercise, rather than snapping to it; the second side is the same exercise, so it stays. */}
+        {/* Fades in each new exercise, rather than snapping to it; another side or set is the same exercise, so it stays. */}
         <Animated.View key={step.exercise.id} entering={FadeIn.duration(CHANGE_MS)}>
           <ExerciseVideo photo={step.exercise.photo} animation={step.exercise.animation} paused={state.paused || onTimeout} />
         </Animated.View>
@@ -172,6 +180,7 @@ export function WorkoutPlayer({
         <View style={styles.tags}>
           <Pill label={`Exercise ${exerciseNumber} of ${exerciseCount}`} />
           <Pill label={step.exercise.active ? 'Active' : 'Passive'} />
+          {step.set && <Pill label={`Set ${step.set} of ${step.sets}`} tone="accent" />}
           {step.side && <Pill label={`Side ${step.side} of 2`} tone="accent" />}
         </View>
       </View>
@@ -240,7 +249,13 @@ export function WorkoutPlayer({
             label="Previous exercise"
             icon={{ ios: 'chevron.left', android: 'chevron_left' }}
             disabled={state.index === 0}
-            onPress={() => dispatch({ type: 'goTo', index: state.index - 1 })}
+            // Back to the start of this exercise, or to the one before when already there.
+            onPress={() =>
+              dispatch({
+                type: 'goTo',
+                index: state.index > exerciseStart ? exerciseStart : (starts[exerciseNumber - 2] ?? 0),
+              })
+            }
           />
           <ControlButton
             label="Reset timer"
@@ -268,7 +283,7 @@ export function WorkoutPlayer({
             <ControlButton
               label="Next exercise"
               icon={{ ios: 'chevron.right', android: 'chevron_right' }}
-              onPress={() => dispatch({ type: 'goTo', index: state.index + 1 })}
+              onPress={() => dispatch({ type: 'goTo', index: exerciseEnd })}
             />
           )}
         </View>
@@ -367,7 +382,7 @@ type WorkoutProgressProps = {
   countdown: Parameters<typeof useCountdownProgress>[0];
   /** Whether the hold is on; the get-ready countdown doesn't fill anything. */
   filling: boolean;
-  /** The part of the current segment this step fills, e.g. its second half for side 2. */
+  /** The part of the current segment this step fills, e.g. its second half for side 2 of a single set. */
   span: [number, number];
 };
 

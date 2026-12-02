@@ -47,3 +47,51 @@ describe('workout player report button', () => {
     expect(screen.queryByRole('button', { name: 'Report a problem with this exercise' })).toBeNull();
   });
 });
+
+describe('workout player sets', () => {
+  const cossack = getExercise('cossack-squat')!;
+  const pigeon = getExercise('pigeon-stretch')!;
+  const setSteps = [
+    { exercise: cossack, durationSeconds: 60, set: 1, sets: 2 },
+    { exercise: cossack, durationSeconds: 60, set: 2, sets: 2 },
+    { exercise: pigeon, durationSeconds: 60, side: 1 as const, set: 1, sets: 2 },
+    { exercise: pigeon, durationSeconds: 60, side: 2 as const, set: 1, sets: 2 },
+    { exercise: pigeon, durationSeconds: 60, side: 1 as const, set: 2, sets: 2 },
+    { exercise: pigeon, durationSeconds: 60, side: 2 as const, set: 2, sets: 2 },
+    { exercise: butterfly, durationSeconds: 120 },
+  ];
+
+  async function renderSets() {
+    await render(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <WorkoutPlayer
+          steps={setSteps}
+          bufferMs={5000}
+          completeLabel="Complete workout"
+          onComplete={jest.fn()}
+          onBack={jest.fn()}
+        />
+      </SafeAreaProvider>
+    );
+  }
+
+  it('counts exercises rather than sets, shows the set, and skips a whole exercise at a time', async () => {
+    await renderSets();
+    expect(screen.getByText('Exercise 1 of 3')).toBeTruthy();
+    expect(screen.getByText('Set 1 of 2')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Next exercise' }));
+    expect(screen.getByText('Exercise 2 of 3')).toBeTruthy();
+    expect(screen.getByText(pigeon.name)).toBeTruthy();
+    expect(screen.getByText('Set 1 of 2')).toBeTruthy();
+    expect(screen.getByText('Side 1 of 2')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Next exercise' }));
+    expect(screen.getByText('Exercise 3 of 3')).toBeTruthy();
+    expect(screen.queryByText(/^Set /)).toBeNull();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Previous exercise' }));
+    expect(screen.getByText('Exercise 2 of 3')).toBeTruthy();
+    expect(screen.getByText('Side 1 of 2')).toBeTruthy();
+  });
+});

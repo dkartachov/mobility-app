@@ -1,6 +1,6 @@
 import type { WorkoutCue } from '@/hooks/use-workout-cues';
 
-import type { WorkoutStep } from './workout';
+import { continuesExercise, type WorkoutStep } from './workout';
 
 /** `buffer` is the get-ready countdown; `finished` only happens after the last exercise. */
 export type Phase = 'buffer' | 'active' | 'finished';
@@ -32,11 +32,16 @@ export type PlayerAction =
 const WARNING_MS = 10_000;
 
 /**
- * The get-ready countdown before a step. Switching to a two-sided exercise's second side can take
- * less time than getting into a new exercise, since you're already in position.
+ * The get-ready countdown before a step. Switching sides or starting another set of the same
+ * exercise can take less time than getting into a new exercise, since you're already set up for it.
  */
 export function stepBufferMs(step: WorkoutStep, bufferMs: number, sideSwitchBufferMs = bufferMs) {
-  return step.side === 2 ? sideSwitchBufferMs : bufferMs;
+  return continuesExercise(step) ? sideSwitchBufferMs : bufferMs;
+}
+
+/** The cue for moving on to `next`: switching sides gets a voice cue after the ding, anything else just the ding. */
+function nextCue(next: WorkoutStep): WorkoutCue {
+  return next.side !== undefined && continuesExercise(next) ? 'switchSides' : 'done';
 }
 
 export function createPlayerReducer(steps: WorkoutStep[], bufferMs: number, sideSwitchBufferMs = bufferMs) {
@@ -75,8 +80,7 @@ export function createPlayerReducer(steps: WorkoutStep[], bufferMs: number, side
         }
         const next = steps[state.index + 1];
         if (next) {
-          // Finishing the first side isn't the end of the exercise, so the ding is followed by a voice cue.
-          return { ...startStep(state, state.index + 1), cue: { type: next.side === 2 ? 'switchSides' : 'done' } };
+          return { ...startStep(state, state.index + 1), cue: { type: nextCue(next) } };
         }
         return { ...state, phase: 'finished', remainingMs: 0, cue: { type: 'finished' } };
       }

@@ -13,7 +13,9 @@ import {
   buildFocusWorkout,
   buildWindDownWorkout,
   buildWorkout,
+  continuesExercise,
   DAILY_MINUTES,
+  exerciseSteps,
   filterExercises,
   formatClock,
   WIND_DOWN_EXERCISES,
@@ -24,10 +26,12 @@ function totalMinutes(steps: WorkoutStep[]) {
   return steps.reduce((sum, step) => sum + step.durationSeconds, 0) / 60;
 }
 
-/** Groups the two sides of a two-sided exercise into one entry. */
+/** Groups all the sets and sides of an exercise into one entry. */
 function exercisesInOrder(steps: WorkoutStep[]) {
-  return steps.filter((step) => step.side !== 2).map((step) => step.exercise);
+  return steps.filter((step) => !continuesExercise(step)).map((step) => step.exercise);
 }
+
+const byId = (id: string) => EXERCISES.find((exercise) => exercise.id === id)!;
 
 describe('buildWorkout', () => {
   // Random, so check the guarantees over many runs.
@@ -39,11 +43,11 @@ describe('buildWorkout', () => {
     }
   });
 
-  it('uses 1 or 2 minute holds, and 1 minute for one-minute-only exercises', () => {
+  it('holds for 1 minute, or 2 for long holds', () => {
     for (let i = 0; i < RUNS; i++) {
       for (const step of buildWorkout(22)) {
         expect([60, 120]).toContain(step.durationSeconds);
-        if (step.exercise.oneMinuteOnly || step.exercise.twoSided) expect(step.durationSeconds).toBe(60);
+        if (step.exercise.holdMinutes !== 2) expect(step.durationSeconds).toBe(60);
       }
     }
   });
@@ -60,6 +64,26 @@ describe('buildWorkout', () => {
           expect(steps[index - 1]).toEqual({ ...step, side: 1 });
         }
       });
+    }
+  });
+
+  it('does all of an exercise\'s sets back to back, never more than it has', () => {
+    for (let i = 0; i < RUNS; i++) {
+      const steps = buildWorkout(22);
+      steps.forEach((step, index) => {
+        const sets = step.sets ?? 1;
+        expect(sets).toBeLessThanOrEqual(step.exercise.sets ?? 1);
+        if (!continuesExercise(step)) {
+          const group = steps.slice(index, index + sets * (step.exercise.twoSided ? 2 : 1));
+          expect(group.every((s) => s.exercise === step.exercise && (s.sets ?? 1) === sets)).toBe(true);
+        }
+      });
+    }
+  });
+
+  it('has fewer exercises than minutes, now that most are done in several sets', () => {
+    for (let i = 0; i < RUNS; i++) {
+      expect(exercisesInOrder(buildWorkout(22)).length).toBeLessThan(15);
     }
   });
 
@@ -88,6 +112,52 @@ describe('buildWorkout', () => {
     for (let i = 0; i < RUNS; i++) {
       for (const step of buildWorkout(22, library)) expect(library).toContain(step.exercise);
     }
+  });
+});
+
+describe('exerciseSteps', () => {
+  it('does every set of a two-sided exercise on both sides, alternating', () => {
+    const steps = exerciseSteps(byId('pigeon-stretch'), 22);
+    expect(steps.map(({ set, side }) => [set, side])).toEqual([
+      [1, 1],
+      [1, 2],
+      [2, 1],
+      [2, 2],
+    ]);
+    expect(steps.every((step) => step.sets === 2 && step.durationSeconds === 60)).toBe(true);
+  });
+
+  it('does a drill in several 1 minute sets', () => {
+    const steps = exerciseSteps(byId('cossack-squat'), 22);
+    expect(steps.map(({ set, sets, side }) => ({ set, sets, side }))).toEqual([
+      { set: 1, sets: 3, side: undefined },
+      { set: 2, sets: 3, side: undefined },
+      { set: 3, sets: 3, side: undefined },
+    ]);
+  });
+
+  it('does fewer sets when time is running out', () => {
+    expect(exerciseSteps(byId('cossack-squat'), 2)).toHaveLength(2);
+    expect(exerciseSteps(byId('pigeon-stretch'), 3)).toEqual([
+      { exercise: byId('pigeon-stretch'), durationSeconds: 60, side: 1 },
+      { exercise: byId('pigeon-stretch'), durationSeconds: 60, side: 2 },
+    ]);
+  });
+
+  it('holds a long hold once for 2 minutes, or 1 when only 1 is left', () => {
+    expect(exerciseSteps(byId('pancake'), 22)).toEqual([{ exercise: byId('pancake'), durationSeconds: 120 }]);
+    expect(exerciseSteps(byId('pancake'), 1)).toEqual([{ exercise: byId('pancake'), durationSeconds: 60 }]);
+  });
+
+  it('keeps single-set exercises at one set', () => {
+    expect(exerciseSteps(byId('neck-side-stretch'), 22)).toHaveLength(2);
+    expect(exerciseSteps(byId('wrist-rocks'), 22)).toHaveLength(1);
+  });
+
+  it('does one set of anything with `singleSet`', () => {
+    expect(exerciseSteps(byId('cossack-squat'), 22, { singleSet: true })).toEqual([
+      { exercise: byId('cossack-squat'), durationSeconds: 60 },
+    ]);
   });
 });
 
@@ -194,12 +264,15 @@ describe('buildFocusWorkout', () => {
     }
   });
 
-  it('keeps both sides of two-sided exercises together', () => {
+  it('keeps all the sets and sides of an exercise together', () => {
     for (let i = 0; i < RUNS; i++) {
       const steps = buildFocusWorkout(22, AREAS);
       steps.forEach((step, index) => {
         if (step.side === 1) expect(steps[index + 1]).toEqual({ ...step, side: 2 });
         if (step.side === 2) expect(steps[index - 1]).toEqual({ ...step, side: 1 });
+        if (step.set && step.set > 1) {
+          expect(steps[index - (step.side ? 2 : 1)]).toEqual({ ...step, set: step.set - 1 });
+        }
       });
     }
   });
@@ -269,6 +342,7 @@ describe('buildWindDownWorkout', () => {
       const steps = buildWindDownWorkout(minutes);
       expect(steps.reduce((sum, step) => sum + step.durationSeconds, 0)).toBe(minutes * 60);
       for (const step of steps) expect(WIND_DOWN_EXERCISES).toContain(step.exercise);
+      for (const step of steps) expect(step.set).toBeUndefined();
     }
   });
 });

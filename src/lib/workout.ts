@@ -4,17 +4,34 @@ import { FLEXIBILITY_TESTS } from '@/data/mobility-tests';
 
 import type { WorkoutFilters } from './workout-filters';
 
-/** One timed hold. Two-sided exercises become two consecutive steps, one per side. */
+/**
+ * One timed hold. An exercise done in several sets, or on both sides, becomes consecutive steps:
+ * one per set and side, with both sides done in each set before the next (left, right, left, right).
+ */
 export type WorkoutStep = {
   exercise: Exercise;
   durationSeconds: number;
   /** Set for two-sided exercises. */
   side?: 1 | 2;
+  /** Which set this is, 1-based, for exercises done in more than one set. */
+  set?: number;
+  /** How many sets the exercise has, alongside `set`. */
+  sets?: number;
 };
+
+/** Whether `step` carries on the exercise before it (another side or set), rather than starting a new one. */
+export function continuesExercise(step: WorkoutStep) {
+  return step.side === 2 || (step.set ?? 1) > 1;
+}
+
+/** The index of the first step of each exercise in `steps`. */
+export function exerciseStarts(steps: readonly WorkoutStep[]) {
+  return steps.flatMap((step, index) => (continuesExercise(step) ? [] : [index]));
+}
 
 export const DAILY_MINUTES = [8, 15, 22] as const;
 
-/** Countdown before each exercise (and before switching sides), so you have time to get into position. */
+/** Countdown before each exercise (and before switching sides or starting another set), so you have time to get into position. */
 export const BUFFER_SECONDS = 10;
 
 /** Dev-only fast mode, so a whole workout can be clicked through in seconds. */
@@ -22,9 +39,6 @@ export const FAST_BUFFER_SECONDS = 1;
 export const FAST_STEP_SECONDS = 5;
 /** How long a timeout lasts with the short timeouts dev switch on, whatever length is set in Settings. */
 export const SHORT_TIMEOUT_SECONDS = 5;
-
-/** 2-minute holds are rarer than 1-minute ones. */
-const TWO_MINUTE_CHANCE = 0.25;
 
 export function pickRandom<T>(items: readonly T[]) {
   return items[Math.floor(Math.random() * items.length)];
@@ -41,12 +55,40 @@ export function filterExercises({ positions, equipment, types }: WorkoutFilters)
 }
 
 /**
- * Fills `minutes` with random exercises from `library`, each 1 or 2 minutes long (always 1 for
- * exercises marked `oneMinuteOnly`). Two-sided exercises always take 2 minutes: 1 minute per side.
- * No exercise repeats until the whole library has been used, and the same exercise never appears
- * twice in a row (unless the library only has one).
+ * The steps for one exercise, given `minutesLeft` in the routine: as many of its sets as fit (at
+ * least one), each a hold of its `holdMinutes` per side. A long hold that doesn't fit drops to 1 minute.
  */
-export function buildWorkout(minutes: number, library: readonly Exercise[] = EXERCISES): WorkoutStep[] {
+export function exerciseSteps(exercise: Exercise, minutesLeft: number, { singleSet = false } = {}): WorkoutStep[] {
+  const sides = exercise.twoSided ? 2 : 1;
+  const preferredHold = exercise.holdMinutes ?? 1;
+  const hold = preferredHold * sides <= minutesLeft ? preferredHold : 1;
+  const maxSets = singleSet ? 1 : (exercise.sets ?? 1);
+  const sets = Math.max(1, Math.min(maxSets, Math.floor(minutesLeft / (hold * sides))));
+  const steps: WorkoutStep[] = [];
+  for (let set = 1; set <= sets; set++) {
+    for (let side = 1; side <= sides; side++) {
+      steps.push({
+        exercise,
+        durationSeconds: hold * 60,
+        ...(exercise.twoSided && { side: side as 1 | 2 }),
+        ...(sets > 1 && { set, sets }),
+      });
+    }
+  }
+  return steps;
+}
+
+/**
+ * Fills `minutes` with random exercises from `library`, each done in as many of its sets as fit
+ * (see `exerciseSteps`), or in a single set with `singleSet`. No exercise repeats until the whole
+ * library has been used, and the same exercise never appears twice in a row (unless the library
+ * only has one).
+ */
+export function buildWorkout(
+  minutes: number,
+  library: readonly Exercise[] = EXERCISES,
+  { singleSet = false } = {}
+): WorkoutStep[] {
   const steps: WorkoutStep[] = [];
   let unused = [...library];
   let remaining = minutes;
@@ -57,7 +99,7 @@ export function buildWorkout(minutes: number, library: readonly Exercise[] = EXE
     const notPrevious = (pool: readonly Exercise[]) => (pool.length > 1 ? pool.filter((e) => e !== previous) : [...pool]);
     let candidates = notPrevious(unused);
     if (remaining < 2) {
-      // Prefer an unused one-minute exercise, then a reused one, rather than overshooting the time.
+      // Prefer an unused one-sided exercise, then a reused one, rather than overshooting the time.
       const oneMinute = candidates.filter((e) => !e.twoSided);
       const anyOneMinute = notPrevious(library).filter((e) => !e.twoSided);
       if (oneMinute.length > 0) candidates = oneMinute;
@@ -66,15 +108,9 @@ export function buildWorkout(minutes: number, library: readonly Exercise[] = EXE
     const exercise = pickRandom(candidates);
     unused = unused.filter((e) => e !== exercise);
 
-    if (exercise.twoSided) {
-      steps.push({ exercise, durationSeconds: 60, side: 1 }, { exercise, durationSeconds: 60, side: 2 });
-      remaining -= 2;
-      continue;
-    }
-
-    const length = remaining >= 2 && !exercise.oneMinuteOnly && Math.random() < TWO_MINUTE_CHANCE ? 2 : 1;
-    steps.push({ exercise, durationSeconds: length * 60 });
-    remaining -= length;
+    const added = exerciseSteps(exercise, remaining, { singleSet });
+    steps.push(...added);
+    remaining -= added.reduce((sum, step) => sum + step.durationSeconds, 0) / 60;
   }
 
   return steps;
@@ -83,9 +119,9 @@ export function buildWorkout(minutes: number, library: readonly Exercise[] = EXE
 /** The exercises wind-down workouts pick from: only easy passive stretches and gentle mobility drills. */
 export const WIND_DOWN_EXERCISES = getExercises(WIND_DOWN_EXERCISE_IDS);
 
-/** A low intensity workout for after training, from `WIND_DOWN_EXERCISES`. */
+/** A low intensity workout for after training, from `WIND_DOWN_EXERCISES`: one set of each, for variety. */
 export function buildWindDownWorkout(minutes: number): WorkoutStep[] {
-  return buildWorkout(minutes, WIND_DOWN_EXERCISES);
+  return buildWorkout(minutes, WIND_DOWN_EXERCISES, { singleSet: true });
 }
 
 /** Share of a focus workout's minutes given to exercises for other areas, for variety. */
@@ -126,11 +162,14 @@ export function buildFocusWorkout(
     const unused = () => forArea.filter((e) => !used.has(e));
 
     const areaTests = FLEXIBILITY_TESTS.filter((test) => test.area === area && tests.includes(test.id));
-    const forMovement = unused().filter((e) => areaTests.some((test) => e.trains?.includes(test.id)));
+    const trainsMovement = (e: Exercise) => areaTests.some((test) => e.trains?.includes(test.id));
+    const forMovement = unused().filter(trainsMovement);
     let areaMinutes = 0;
     if (forMovement.length && share > 0) areaMinutes += build(Math.ceil(share * FOCUS_MOVEMENT_SHARE), forMovement);
     if (share > areaMinutes) {
-      const rest = unused();
+      // The rest of the area's time goes to its other movements, when it has any left.
+      const otherMovements = unused().filter((e) => !trainsMovement(e));
+      const rest = otherMovements.length ? otherMovements : unused();
       areaMinutes += build(share - areaMinutes, rest.length ? rest : forArea.length ? forArea : library);
     }
     // A part that ran over takes its extra minute from the parts after it, keeping the total exact.
@@ -143,12 +182,12 @@ export function buildFocusWorkout(
 }
 
 /**
- * Shuffles the exercises in `steps`, keeping both sides of a two-sided exercise together and, where
+ * Shuffles the exercises in `steps`, keeping all of an exercise's sets and sides together and, where
  * a few tries find a way, the same exercise from appearing twice in a row.
  */
 function shuffleExercises(steps: WorkoutStep[]) {
   const groups = steps.reduce<WorkoutStep[][]>((all, step) => {
-    if (step.side === 2) all.at(-1)!.push(step);
+    if (continuesExercise(step)) all.at(-1)!.push(step);
     else all.push([step]);
     return all;
   }, []);

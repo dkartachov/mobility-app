@@ -104,3 +104,41 @@ describe('side switch countdown', () => {
     expect(createPlayerReducer(sided, BUFFER_MS)(at(1), { type: 'tick', deltaMs: 1000 }).remainingMs).toBe(BUFFER_MS);
   });
 });
+
+describe('sets', () => {
+  const SWITCH_MS = 3000;
+  const oneSided = EXERCISES.find((exercise) => !exercise.twoSided)!;
+  const twoSided = EXERCISES.find((exercise) => exercise.twoSided)!;
+  const steps: WorkoutStep[] = [
+    { exercise: oneSided, durationSeconds: 60, set: 1, sets: 2 },
+    { exercise: oneSided, durationSeconds: 60, set: 2, sets: 2 },
+    { exercise: twoSided, durationSeconds: 60, side: 1, set: 1, sets: 2 },
+    { exercise: twoSided, durationSeconds: 60, side: 2, set: 1, sets: 2 },
+    { exercise: twoSided, durationSeconds: 60, side: 1, set: 2, sets: 2 },
+    { exercise: twoSided, durationSeconds: 60, side: 2, set: 2, sets: 2 },
+  ];
+  const setReducer = createPlayerReducer(steps, BUFFER_MS, SWITCH_MS);
+  const at = (index: number): PlayerState => ({ index, phase: 'active', remainingMs: 1000, paused: false, countdown: 0 });
+
+  it('dings and uses the shorter countdown before the next set', () => {
+    expect(setReducer(at(0), { type: 'tick', deltaMs: 1000 })).toMatchObject({
+      index: 1,
+      remainingMs: SWITCH_MS,
+      cue: { type: 'done' },
+    });
+  });
+
+  it('uses the full countdown before a new exercise', () => {
+    expect(setReducer(at(1), { type: 'tick', deltaMs: 1000 })).toMatchObject({ index: 2, remainingMs: BUFFER_MS });
+  });
+
+  it('says to switch sides between every side, including going back to the first for the next set', () => {
+    for (const index of [2, 3, 4]) {
+      expect(setReducer(at(index), { type: 'tick', deltaMs: 1000 })).toMatchObject({
+        index: index + 1,
+        remainingMs: SWITCH_MS,
+        cue: { type: 'switchSides' },
+      });
+    }
+  });
+});
