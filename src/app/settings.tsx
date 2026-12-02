@@ -118,46 +118,6 @@ export default function SettingsScreen() {
 
         <View style={styles.section}>
           <ThemedText type="eyebrow" themeColor="textSecondary" accessibilityRole="header">
-            Experimental
-          </ThemedText>
-          <Card style={styles.card}>
-            <View style={styles.rowTitle}>
-              <IconBadge name={{ ios: 'repeat', android: 'repeat' }} size={32} />
-              <View style={styles.rowText}>
-                <ThemedText type="smallBold">Sets</ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">
-                  Routines do fewer exercises, in several sets each
-                </ThemedText>
-              </View>
-              <Switch
-                value={setsPreference.enabled}
-                onValueChange={setSetsEnabled}
-                trackColor={{ true: theme.tint, false: theme.backgroundSelected }}
-                accessibilityLabel="Sets"
-              />
-            </View>
-            {setsPreference.enabled && (
-              <View style={styles.subsetting}>
-                <ThemedText type="small" themeColor="textSecondary">
-                  Set length
-                </ThemedText>
-                <View style={styles.row} accessibilityRole="radiogroup" accessibilityLabel="Set length">
-                  {SET_SECONDS_OPTIONS.map((seconds) => (
-                    <Chip
-                      key={seconds}
-                      label={formatTimeoutLength(seconds)}
-                      selected={setsPreference.setSeconds === seconds}
-                      onPress={() => setSetSeconds(seconds)}
-                    />
-                  ))}
-                </View>
-              </View>
-            )}
-          </Card>
-        </View>
-
-        <View style={styles.section}>
-          <ThemedText type="eyebrow" themeColor="textSecondary" accessibilityRole="header">
             Sound
           </ThemedText>
           <Card style={styles.card}>
@@ -243,6 +203,46 @@ export default function SettingsScreen() {
               <Button title="Send feedback" variant="secondary" onPress={() => router.push('/feedback')} />
             )}
             <Button title="Privacy policy" variant="secondary" onPress={() => router.push('/privacy-policy')} />
+          </Card>
+        </View>
+
+        <View style={styles.section}>
+          <ThemedText type="eyebrow" themeColor="textSecondary" accessibilityRole="header">
+            Experimental
+          </ThemedText>
+          <Card style={styles.card}>
+            <View style={styles.rowTitle}>
+              <IconBadge name={{ ios: 'repeat', android: 'repeat' }} size={32} />
+              <View style={styles.rowText}>
+                <ThemedText type="smallBold">Sets</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  Routines do fewer exercises, in several sets each
+                </ThemedText>
+              </View>
+              <Switch
+                value={setsPreference.enabled}
+                onValueChange={setSetsEnabled}
+                trackColor={{ true: theme.tint, false: theme.backgroundSelected }}
+                accessibilityLabel="Sets"
+              />
+            </View>
+            {setsPreference.enabled && (
+              <View style={styles.subsetting}>
+                <ThemedText type="small" themeColor="textSecondary">
+                  Set length
+                </ThemedText>
+                <View style={styles.row} accessibilityRole="radiogroup" accessibilityLabel="Set length">
+                  {SET_SECONDS_OPTIONS.map((seconds) => (
+                    <Chip
+                      key={seconds}
+                      label={formatTimeoutLength(seconds)}
+                      selected={setsPreference.setSeconds === seconds}
+                      onPress={() => setSetSeconds(seconds)}
+                    />
+                  ))}
+                </View>
+              </View>
+            )}
           </Card>
         </View>
 
