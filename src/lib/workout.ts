@@ -58,12 +58,11 @@ export function filterExercises({ positions, equipment, types }: WorkoutFilters)
  * The steps for one exercise, given `minutesLeft` in the routine: as many of its sets as fit (at
  * least one), each a hold of its `holdMinutes` per side. A long hold that doesn't fit drops to 1 minute.
  */
-export function exerciseSteps(exercise: Exercise, minutesLeft: number, { singleSet = false } = {}): WorkoutStep[] {
+export function exerciseSteps(exercise: Exercise, minutesLeft: number): WorkoutStep[] {
   const sides = exercise.twoSided ? 2 : 1;
   const preferredHold = exercise.holdMinutes ?? 1;
   const hold = preferredHold * sides <= minutesLeft ? preferredHold : 1;
-  const maxSets = singleSet ? 1 : (exercise.sets ?? 1);
-  const sets = Math.max(1, Math.min(maxSets, Math.floor(minutesLeft / (hold * sides))));
+  const sets = Math.max(1, Math.min(exercise.sets ?? 1, Math.floor(minutesLeft / (hold * sides))));
   const steps: WorkoutStep[] = [];
   for (let set = 1; set <= sets; set++) {
     for (let side = 1; side <= sides; side++) {
@@ -80,15 +79,11 @@ export function exerciseSteps(exercise: Exercise, minutesLeft: number, { singleS
 
 /**
  * Fills `minutes` with random exercises from `library`, each done in as many of its sets as fit
- * (see `exerciseSteps`), or in a single set with `singleSet`. No exercise repeats until the whole
+ * (see `exerciseSteps`). No exercise repeats until the whole
  * library has been used, and the same exercise never appears twice in a row (unless the library
  * only has one).
  */
-export function buildWorkout(
-  minutes: number,
-  library: readonly Exercise[] = EXERCISES,
-  { singleSet = false } = {}
-): WorkoutStep[] {
+export function buildWorkout(minutes: number, library: readonly Exercise[] = EXERCISES): WorkoutStep[] {
   const steps: WorkoutStep[] = [];
   let unused = [...library];
   let remaining = minutes;
@@ -108,7 +103,7 @@ export function buildWorkout(
     const exercise = pickRandom(candidates);
     unused = unused.filter((e) => e !== exercise);
 
-    const added = exerciseSteps(exercise, remaining, { singleSet });
+    const added = exerciseSteps(exercise, remaining);
     steps.push(...added);
     remaining -= added.reduce((sum, step) => sum + step.durationSeconds, 0) / 60;
   }
@@ -119,9 +114,9 @@ export function buildWorkout(
 /** The exercises wind-down workouts pick from: only easy passive stretches and gentle mobility drills. */
 export const WIND_DOWN_EXERCISES = getExercises(WIND_DOWN_EXERCISE_IDS);
 
-/** A low intensity workout for after training, from `WIND_DOWN_EXERCISES`: one set of each, for variety. */
+/** A low intensity workout for after training, from `WIND_DOWN_EXERCISES`. */
 export function buildWindDownWorkout(minutes: number): WorkoutStep[] {
-  return buildWorkout(minutes, WIND_DOWN_EXERCISES, { singleSet: true });
+  return buildWorkout(minutes, WIND_DOWN_EXERCISES);
 }
 
 /** Share of a focus workout's minutes given to exercises for other areas, for variety. */

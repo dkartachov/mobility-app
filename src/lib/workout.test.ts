@@ -153,12 +153,6 @@ describe('exerciseSteps', () => {
     expect(exerciseSteps(byId('neck-side-stretch'), 22)).toHaveLength(2);
     expect(exerciseSteps(byId('wrist-rocks'), 22)).toHaveLength(1);
   });
-
-  it('does one set of anything with `singleSet`', () => {
-    expect(exerciseSteps(byId('cossack-squat'), 22, { singleSet: true })).toEqual([
-      { exercise: byId('cossack-squat'), durationSeconds: 60 },
-    ]);
-  });
 });
 
 describe('filterExercises', () => {
@@ -342,8 +336,12 @@ describe('buildWindDownWorkout', () => {
       const steps = buildWindDownWorkout(minutes);
       expect(steps.reduce((sum, step) => sum + step.durationSeconds, 0)).toBe(minutes * 60);
       for (const step of steps) expect(WIND_DOWN_EXERCISES).toContain(step.exercise);
-      for (const step of steps) expect(step.set).toBeUndefined();
     }
+  });
+
+  it('does exercises in sets, like the other routines', () => {
+    const withSets = Array.from({ length: 20 }, () => buildWindDownWorkout(15)).flat().filter((step) => step.set);
+    expect(withSets.length).toBeGreaterThan(0);
   });
 });
 
