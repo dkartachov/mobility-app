@@ -1,6 +1,6 @@
 import type { WorkoutCue } from '@/hooks/use-workout-cues';
 
-import { continuesExercise, type WorkoutStep } from './workout';
+import { continuesExercise, restsBeforeSet, type WorkoutStep } from './workout';
 
 /** `buffer` is the get-ready countdown; `finished` only happens after the last exercise. */
 export type Phase = 'buffer' | 'active' | 'finished';
@@ -34,8 +34,16 @@ const WARNING_MS = 10_000;
 /**
  * The get-ready countdown before a step. Switching sides or starting another set of the same
  * exercise can take less time than getting into a new exercise, since you're already set up for it.
+ * Another set of a one-sided exercise comes straight after holding it, so it gets its own rest,
+ * `setRestBufferMs` (see `restsBeforeSet`).
  */
-export function stepBufferMs(step: WorkoutStep, bufferMs: number, sideSwitchBufferMs = bufferMs) {
+export function stepBufferMs(
+  step: WorkoutStep,
+  bufferMs: number,
+  sideSwitchBufferMs = bufferMs,
+  setRestBufferMs = sideSwitchBufferMs
+) {
+  if (restsBeforeSet(step)) return setRestBufferMs;
   return continuesExercise(step) ? sideSwitchBufferMs : bufferMs;
 }
 
@@ -44,9 +52,14 @@ function nextCue(next: WorkoutStep): WorkoutCue {
   return next.side !== undefined && continuesExercise(next) ? 'switchSides' : 'done';
 }
 
-export function createPlayerReducer(steps: WorkoutStep[], bufferMs: number, sideSwitchBufferMs = bufferMs) {
+export function createPlayerReducer(
+  steps: WorkoutStep[],
+  bufferMs: number,
+  sideSwitchBufferMs = bufferMs,
+  setRestBufferMs = sideSwitchBufferMs
+) {
   function startStep(state: PlayerState, index: number): PlayerState {
-    const remainingMs = stepBufferMs(steps[index], bufferMs, sideSwitchBufferMs);
+    const remainingMs = stepBufferMs(steps[index], bufferMs, sideSwitchBufferMs, setRestBufferMs);
     return { ...state, index, phase: 'buffer', remainingMs, countdown: state.countdown + 1 };
   }
 
