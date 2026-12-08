@@ -27,8 +27,10 @@ import { requestNotificationPermission } from '@/lib/reminders';
 import {
   isDoneInSets,
   SET_COUNT_OPTIONS,
+  SET_REST_SECONDS_OPTIONS,
   SET_SECONDS_OPTIONS,
   setSetCount,
+  setSetRestSeconds,
   setSetSeconds,
   setSetsEnabled,
   useSetsPreference,
@@ -265,6 +267,26 @@ export default function SettingsScreen() {
                       label={formatTimeoutLength(seconds)}
                       selected={setsPreference.setSeconds === seconds}
                       onPress={() => setSetSeconds(seconds)}
+                    />
+                  ))}
+                </View>
+              </View>
+            )}
+            {setsPreference.enabled && (
+              <View style={styles.subsetting}>
+                <ThemedText type="small" themeColor="textSecondary">
+                  Rest between sets of one-sided exercises
+                </ThemedText>
+                <View
+                  style={styles.row}
+                  accessibilityRole="radiogroup"
+                  accessibilityLabel="Rest between sets of one-sided exercises">
+                  {SET_REST_SECONDS_OPTIONS.map((seconds) => (
+                    <Chip
+                      key={seconds}
+                      label={formatTimeoutLength(seconds)}
+                      selected={setsPreference.setRestSeconds === seconds}
+                      onPress={() => setSetRestSeconds(seconds)}
                     />
                   ))}
                 </View>
