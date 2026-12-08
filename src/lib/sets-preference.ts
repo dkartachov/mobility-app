@@ -1,6 +1,7 @@
 /**
  * The experimental sets setting: whether generated routines do exercises in several sets rather
- * than one hold each, how many, and how long a set is. Off unless turned on, so turning
+ * than one hold each, how many, how long a set is, and how long to rest between sets of a
+ * one-sided exercise. Off unless turned on, so turning
  * it off goes back to how routines were. This is about this phone rather than your data, so it lives
  * in the key-value store and isn't part of backups.
  */
@@ -14,22 +15,34 @@ export const SET_COUNT_OPTIONS = [2, 3] as const;
 export const DEFAULT_SET_COUNT = 2;
 
 /**
- * How routines are built: `setCount` sets of `setSeconds` per side for each exercise (one for
- * `Exercise.singleSet` ones), or with `enabled` off, one hold each.
+ * Rest before another set of a one-sided exercise. A two-sided exercise rests each side while you
+ * hold the other, so it keeps the usual get-ready countdown between sets; a one-sided one would
+ * otherwise go straight from one hold into the next with only that countdown.
  */
-export type SetsPreference = { enabled: boolean; setSeconds: number; setCount: number };
+export const SET_REST_SECONDS_OPTIONS = [10, 20, 30, 45, 60] as const;
+export const DEFAULT_SET_REST_SECONDS = 20;
+
+/**
+ * How routines are built: `setCount` sets of `setSeconds` per side for each exercise (one for
+ * `Exercise.singleSet` ones), or with `enabled` off, one hold each. `setRestSeconds` is the rest
+ * between sets of a one-sided exercise.
+ */
+export type SetsPreference = { enabled: boolean; setSeconds: number; setCount: number; setRestSeconds: number };
 
 const ENABLED_KEY = 'experimental.sets';
 const SECONDS_KEY = 'experimental.setSeconds';
 const COUNT_KEY = 'experimental.setCount';
+const REST_KEY = 'experimental.setRestSeconds';
 
 function read(): SetsPreference {
   const seconds = Number(Storage.getItemSync(SECONDS_KEY));
   const count = Number(Storage.getItemSync(COUNT_KEY));
+  const rest = Number(Storage.getItemSync(REST_KEY));
   return {
     enabled: Storage.getItemSync(ENABLED_KEY) === 'true',
     setSeconds: SET_SECONDS_OPTIONS.find((option) => option === seconds) ?? DEFAULT_SET_SECONDS,
     setCount: SET_COUNT_OPTIONS.find((option) => option === count) ?? DEFAULT_SET_COUNT,
+    setRestSeconds: SET_REST_SECONDS_OPTIONS.find((option) => option === rest) ?? DEFAULT_SET_REST_SECONDS,
   };
 }
 
@@ -63,6 +76,11 @@ export function setSetSeconds(setSeconds: number) {
 export function setSetCount(setCount: number) {
   Storage.setItemSync(COUNT_KEY, String(setCount));
   update({ ...current, setCount });
+}
+
+export function setSetRestSeconds(setRestSeconds: number) {
+  Storage.setItemSync(REST_KEY, String(setRestSeconds));
+  update({ ...current, setRestSeconds });
 }
 
 export function useSetsPreference() {

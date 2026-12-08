@@ -142,3 +142,39 @@ describe('sets', () => {
     }
   });
 });
+
+describe('rest between sets of a one-sided exercise', () => {
+  const SWITCH_MS = 3000;
+  const REST_MS = 30_000;
+  const oneSided = EXERCISES.find((exercise) => !exercise.twoSided)!;
+  const twoSided = EXERCISES.find((exercise) => exercise.twoSided)!;
+  const steps: WorkoutStep[] = [
+    { exercise: oneSided, durationSeconds: 60, set: 1, sets: 2 },
+    { exercise: oneSided, durationSeconds: 60, set: 2, sets: 2 },
+    { exercise: twoSided, durationSeconds: 60, side: 1, set: 1, sets: 2 },
+    { exercise: twoSided, durationSeconds: 60, side: 2, set: 1, sets: 2 },
+    { exercise: twoSided, durationSeconds: 60, side: 1, set: 2, sets: 2 },
+  ];
+  const restReducer = createPlayerReducer(steps, BUFFER_MS, SWITCH_MS, REST_MS);
+  const at = (index: number): PlayerState => ({ index, phase: 'active', remainingMs: 1000, paused: false, countdown: 0 });
+
+  it('rests for its own length before the next set', () => {
+    expect(restReducer(at(0), { type: 'tick', deltaMs: 1000 })).toMatchObject({ index: 1, remainingMs: REST_MS });
+  });
+
+  it('applies to skipping and resetting too', () => {
+    expect(restReducer(at(0), { type: 'goTo', index: 1 }).remainingMs).toBe(REST_MS);
+    expect(restReducer(at(1), { type: 'reset' }).remainingMs).toBe(REST_MS);
+  });
+
+  it("leaves new exercises and a two-sided exercise's sides and sets alone", () => {
+    expect(restReducer(at(1), { type: 'tick', deltaMs: 1000 }).remainingMs).toBe(BUFFER_MS);
+    expect(restReducer(at(2), { type: 'tick', deltaMs: 1000 }).remainingMs).toBe(SWITCH_MS);
+    expect(restReducer(at(3), { type: 'tick', deltaMs: 1000 }).remainingMs).toBe(SWITCH_MS);
+  });
+
+  it('defaults to the side switch countdown', () => {
+    const reducer = createPlayerReducer(steps, BUFFER_MS, SWITCH_MS);
+    expect(reducer(at(0), { type: 'tick', deltaMs: 1000 }).remainingMs).toBe(SWITCH_MS);
+  });
+});

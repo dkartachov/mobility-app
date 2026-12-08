@@ -33,7 +33,7 @@ import { getShortTimeouts } from '@/lib/dev-settings';
 import { haptic } from '@/lib/haptics';
 import { useColorScheme } from '@/lib/theme-preference';
 import { TIMEOUT_EXTEND_SECONDS, getTimeoutSeconds } from '@/lib/timeout-preference';
-import { SHORT_TIMEOUT_SECONDS, exerciseStarts, formatClock, type WorkoutStep } from '@/lib/workout';
+import { SHORT_TIMEOUT_SECONDS, exerciseStarts, formatClock, restsBeforeSet, type WorkoutStep } from '@/lib/workout';
 import { createPlayerReducer, stepBufferMs } from '@/lib/workout-player';
 
 const TICK_MS = 250;
@@ -48,6 +48,8 @@ type WorkoutPlayerProps = {
   bufferMs: number;
   /** Get-ready countdown before switching sides or starting another set, `bufferMs` when not set. */
   sideSwitchBufferMs?: number;
+  /** Rest before another set of a one-sided exercise, `sideSwitchBufferMs` when not set. */
+  setRestBufferMs?: number;
   /** Accessibility label of the button on the last exercise that finishes. */
   completeLabel: string;
   /** Finishing is an achievement worth a flourish, rather than the ding that ends every other hold. */
@@ -71,6 +73,7 @@ export function WorkoutPlayer({
   steps,
   bufferMs,
   sideSwitchBufferMs = bufferMs,
+  setRestBufferMs = sideSwitchBufferMs,
   completeLabel,
   celebrate,
   onComplete,
@@ -78,12 +81,12 @@ export function WorkoutPlayer({
   onReport,
 }: WorkoutPlayerProps) {
   const insets = useSafeAreaInsets();
-  const [reducer] = useState(() => createPlayerReducer(steps, bufferMs, sideSwitchBufferMs));
+  const [reducer] = useState(() => createPlayerReducer(steps, bufferMs, sideSwitchBufferMs, setRestBufferMs));
   const [starts] = useState(() => exerciseStarts(steps));
   const [state, dispatch] = useReducer(reducer, {
     index: 0,
     phase: 'buffer',
-    remainingMs: stepBufferMs(steps[0], bufferMs, sideSwitchBufferMs),
+    remainingMs: stepBufferMs(steps[0], bufferMs, sideSwitchBufferMs, setRestBufferMs),
     paused: false,
     countdown: 0,
   });
@@ -116,10 +119,10 @@ export function WorkoutPlayer({
   const isLast = state.index === steps.length - 1;
   const finished = state.phase === 'finished';
   const phaseTotalMs =
-    state.phase === 'buffer' ? stepBufferMs(step, bufferMs, sideSwitchBufferMs) : step.durationSeconds * 1000;
+    state.phase === 'buffer' ? stepBufferMs(step, bufferMs, sideSwitchBufferMs, setRestBufferMs) : step.durationSeconds * 1000;
   const gettingReady = state.phase === 'buffer';
   // Between sets of a one-sided exercise you're resting, not getting into a new position.
-  const resting = gettingReady && state.index > exerciseStart && step.side === undefined;
+  const resting = gettingReady && restsBeforeSet(step);
   const timerLabel = finished ? 'Done' : state.paused ? 'Paused' : resting ? 'Rest' : gettingReady ? 'Get ready' : '';
   const countdown = { totalMs: phaseTotalMs, remainingMs: state.remainingMs, running, countdown: state.countdown };
   // An exercise's progress segment fills an equal part per set and side.

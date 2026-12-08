@@ -85,6 +85,7 @@ export default function WorkoutScreen() {
   const routine = parseRoutine(params.routine);
   // Read once: toggling fast mode mid-workout shouldn't change the running workout.
   const [fast] = useState(getFastWorkouts);
+  const [setRestSeconds] = useState(() => getSetsPreference().setRestSeconds);
   // Built just after the first frame, so the "Building your routine" screen is up while it runs.
   const [steps, setSteps] = useState<WorkoutStep[] | null>(null);
   useEffect(() => {
@@ -168,6 +169,7 @@ export default function WorkoutScreen() {
         <WorkoutPlayer
           steps={steps}
           bufferMs={(fast ? FAST_BUFFER_SECONDS : BUFFER_SECONDS) * 1000}
+          setRestBufferMs={(fast ? FAST_BUFFER_SECONDS : setRestSeconds) * 1000}
           completeLabel="Complete workout"
           celebrate
           onComplete={complete}

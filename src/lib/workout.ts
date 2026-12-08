@@ -24,6 +24,14 @@ export function continuesExercise(step: WorkoutStep) {
   return step.side === 2 || (step.set ?? 1) > 1;
 }
 
+/**
+ * Whether `step` is another set of a one-sided exercise. The countdown before it is a rest straight
+ * after a hold, unlike a two-sided exercise, whose other side rests while you hold this one.
+ */
+export function restsBeforeSet(step: WorkoutStep) {
+  return step.side === undefined && (step.set ?? 1) > 1;
+}
+
 /** The index of the first step of each exercise in `steps`. */
 export function exerciseStarts(steps: readonly WorkoutStep[]) {
   return steps.flatMap((step, index) => (continuesExercise(step) ? [] : [index]));
