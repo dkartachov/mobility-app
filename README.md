@@ -123,6 +123,14 @@ Settings has a list of reminder times, each with its own days of the week and on
 
 With no reminders set, pressing Done after a workout suggests adding one (`src/lib/reminder-prompt.ts`). "Don't ask again" is permanent; "Later" and going to Settings wait three workouts.
 
+## Liked and disliked exercises
+
+Any library exercise can be liked or disliked with the thumbs up and thumbs down buttons. They're in the exercise page's header, and in the top bar during a daily, focus or wind-down workout, where rating doesn't pause anything. The flexibility test's warm-up and the tests have no buttons, since their exercises are fixed. Pressing the chosen button again clears it, and choosing one clears the other. Ratings are stored in the `exercise_ratings` table, so backups include them and resetting your data clears them.
+
+A workout reads the ratings as it's built (`src/lib/workout.ts`), so a rating changed mid-workout applies from the next one. Disliked exercises are left out of every routine. If that leaves a routine with nothing to choose from (every exercise that fits your daily filters disliked, say), it uses the disliked ones rather than not starting. In a focus workout, an area whose exercises are all disliked gets exercises from the rest of the library instead. Liked exercises are twice as likely to be picked at each step (`LIKED_WEIGHT`), and the other rules still hold: no exercise twice in a row, and none again until the rest of the pool has been used.
+
+The library shows a thumb on rated tiles, and has Liked and Disliked filters for finding them again, say to undo a dislike.
+
 ## Cloud backups
 
 SQLite stays the only live database. `src/lib/backup.ts` uploads a copy of the whole file to a private Supabase Storage bucket, plus the profile photo: about 5 seconds after any change, and when the app opens or goes to the background if an earlier upload didn't finish. There's one snapshot per day with the last 7 kept, but the app only ever restores the latest. The older ones are a safety net for a bad change that got backed up: download one from the bucket in the Supabase dashboard if you ever need it. Before each upload the app runs SQLite's integrity check, so a damaged database is never backed up over a good one. Profile photos no kept snapshot can show are deleted after each backup. Postgres isn't used, so new tables and columns need no backup changes, and restoring an old snapshot runs the normal migrations.

@@ -20,11 +20,13 @@ import {
   exerciseSteps,
   filterExercises,
   formatClock,
+  LIKED_WEIGHT,
   ONE_HOLD_OPTIONS,
   stepsSeconds,
   WIND_DOWN_EXERCISES,
   type RoutineOptions,
   type WorkoutStep,
+  withoutDisliked,
 } from './workout';
 
 /** Groups all the sets and sides of an exercise into one entry. */
@@ -440,6 +442,89 @@ describe.each(MODES)('buildWindDownWorkout with %s', (_, options) => {
     const withSets = Array.from({ length: 20 }, () => buildWindDownWorkout(15, options)).flat().filter((step) => step.set);
     if (options.sets) expect(withSets.length).toBeGreaterThan(0);
     else expect(withSets).toEqual([]);
+  });
+});
+
+describe('exercise ratings', () => {
+  const RUNS = 100;
+  const dislikeAll = (exercises: readonly { id: string }[]) =>
+    Object.fromEntries(exercises.map((exercise) => [exercise.id, 'dislike' as const]));
+
+  describe('withoutDisliked', () => {
+    it('leaves out disliked exercises, and keeps liked and unrated ones', () => {
+      const library = [byId('butterfly'), byId('pancake'), byId('puppy-pose')];
+
+      expect(withoutDisliked(library, { butterfly: 'like', pancake: 'dislike' })).toEqual([
+        byId('butterfly'),
+        byId('puppy-pose'),
+      ]);
+    });
+
+    it('keeps everything when every exercise is disliked, so a routine can still be built', () => {
+      const library = [byId('butterfly'), byId('pancake')];
+
+      expect(withoutDisliked(library, dislikeAll(library))).toEqual(library);
+    });
+  });
+
+  it.each(MODES)('never puts a disliked exercise in a daily workout, with %s', (_, options) => {
+    const disliked = dislikeAll(EXERCISES.filter((_, index) => index % 2 === 0));
+    for (let i = 0; i < RUNS; i++) {
+      const steps = buildWorkout(22, EXERCISES, options, disliked);
+      expectFills(steps, 22, options);
+      for (const step of steps) expect(disliked[step.exercise.id]).toBeUndefined();
+    }
+  });
+
+  it('uses disliked exercises when every exercise that fits is disliked', () => {
+    const library = filterExercises({ positions: ['standing'], equipment: [], types: ['active'] });
+    const steps = buildWorkout(15, library, ONE_HOLD_OPTIONS, dislikeAll(library));
+
+    expectFills(steps, 15, ONE_HOLD_OPTIONS);
+    for (const step of steps) expect(library).toContain(step.exercise);
+  });
+
+  it('picks a liked exercise about twice as often', () => {
+    const library = EXERCISES.filter((exercise) => !exercise.twoSided).slice(0, 10);
+    const liked = library[3];
+    const PICKS = 4000;
+    let likedFirst = 0;
+    for (let i = 0; i < PICKS; i++) {
+      if (buildWorkout(1, library, ONE_HOLD_OPTIONS, { [liked.id]: 'like' })[0].exercise === liked) likedFirst++;
+    }
+    // Weighed against nine others at 1 each.
+    const expected = LIKED_WEIGHT / (LIKED_WEIGHT + library.length - 1);
+    expect(likedFirst / PICKS).toBeGreaterThan(expected - 0.03);
+    expect(likedFirst / PICKS).toBeLessThan(expected + 0.03);
+  });
+
+  it.each(MODES)('never puts a disliked exercise in a focus workout, with %s', (_, options) => {
+    const disliked = dislikeAll(EXERCISES.filter((exercise) => exercise.areas.includes('hips')).slice(0, 5));
+    for (let i = 0; i < RUNS; i++) {
+      const steps = buildFocusWorkout(15, ['hips'], ['hip-internal-rotation'], EXERCISES, options, disliked);
+      expectFills(steps, 15, options);
+      for (const step of steps) expect(disliked[step.exercise.id]).toBeUndefined();
+    }
+  });
+
+  it('fills a focus area whose exercises are all disliked from the rest of the library', () => {
+    const disliked = dislikeAll(EXERCISES.filter((exercise) => exercise.areas.includes('ankles')));
+    for (let i = 0; i < RUNS; i++) {
+      const steps = buildFocusWorkout(15, ['ankles', 'shoulders'], [], EXERCISES, ONE_HOLD_OPTIONS, disliked);
+      expectFills(steps, 15, ONE_HOLD_OPTIONS);
+      for (const step of steps) expect(disliked[step.exercise.id]).toBeUndefined();
+    }
+  });
+
+  it.each(MODES)('never puts a disliked exercise in a wind-down workout, with %s', (_, options) => {
+    const disliked = dislikeAll(WIND_DOWN_EXERCISES.filter((_, index) => index % 2 === 0));
+    // One-sided ones left over let it come to exactly the time.
+    expect(WIND_DOWN_EXERCISES.some((exercise) => !disliked[exercise.id] && !exercise.twoSided)).toBe(true);
+    for (let i = 0; i < 20; i++) {
+      const steps = buildWindDownWorkout(15, options, disliked);
+      expectFills(steps, 15, options);
+      for (const step of steps) expect(disliked[step.exercise.id]).toBeUndefined();
+    }
   });
 });
 

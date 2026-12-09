@@ -1,6 +1,7 @@
 import { EXERCISES, getExercises, WIND_DOWN_EXERCISE_IDS, type Exercise } from '@/data/exercises';
 import type { ScoreArea } from '@/data/mobility-score';
 import { FLEXIBILITY_TESTS } from '@/data/mobility-tests';
+import type { ExerciseRatings } from '@/db/exercise-ratings';
 
 import type { WorkoutFilters } from './workout-filters';
 
@@ -42,6 +43,29 @@ export const SHORT_TIMEOUT_SECONDS = 5;
 
 export function pickRandom<T>(items: readonly T[]) {
   return items[Math.floor(Math.random() * items.length)];
+}
+
+/** How many times likelier a liked exercise is to be picked than one that isn't. */
+export const LIKED_WEIGHT = 2;
+
+/** A random exercise from `candidates`, liked ones `LIKED_WEIGHT` times as likely as the rest. */
+function pickExercise(candidates: readonly Exercise[], ratings: ExerciseRatings) {
+  const weight = (exercise: Exercise) => (ratings[exercise.id] === 'like' ? LIKED_WEIGHT : 1);
+  let target = Math.random() * candidates.reduce((sum, exercise) => sum + weight(exercise), 0);
+  for (const exercise of candidates) {
+    target -= weight(exercise);
+    if (target < 0) return exercise;
+  }
+  return candidates[candidates.length - 1];
+}
+
+/**
+ * `library` without the exercises you disliked. If you disliked every one of them, it's all of
+ * `library` instead, so a routine can still be built.
+ */
+export function withoutDisliked(library: readonly Exercise[], ratings: ExerciseRatings) {
+  const kept = library.filter((exercise) => ratings[exercise.id] !== 'dislike');
+  return kept.length > 0 ? kept : [...library];
 }
 
 /** The exercises that fit the selected positions and types, and can be done with the selected equipment. */
@@ -117,16 +141,25 @@ export function exerciseSteps(
  * Fills `minutes` with random exercises from `library` (see `exerciseSteps`). No exercise repeats
  * until the whole library has been used, and the same exercise never appears twice in a row (unless
  * the library only has one). It comes to exactly `minutes` whenever whole steps can add up to it.
+ *
+ * Disliked exercises in `ratings` are left out (see `withoutDisliked`), and liked ones are
+ * `LIKED_WEIGHT` times as likely to be picked.
  */
 export function buildWorkout(
   minutes: number,
   library: readonly Exercise[] = EXERCISES,
-  options: RoutineOptions = ONE_HOLD_OPTIONS
+  options: RoutineOptions = ONE_HOLD_OPTIONS,
+  ratings: ExerciseRatings = {}
 ): WorkoutStep[] {
-  return buildSeconds(minutes * 60, library, options);
+  return buildSeconds(minutes * 60, withoutDisliked(library, ratings), options, ratings);
 }
 
-function buildSeconds(seconds: number, library: readonly Exercise[], options: RoutineOptions): WorkoutStep[] {
+function buildSeconds(
+  seconds: number,
+  library: readonly Exercise[],
+  options: RoutineOptions,
+  ratings: ExerciseRatings
+): WorkoutStep[] {
   const unit = stepUnit(options);
   const steps: WorkoutStep[] = [];
   let unused = [...library];
@@ -145,7 +178,7 @@ function buildSeconds(seconds: number, library: readonly Exercise[], options: Ro
       if (oneSided.length > 0) candidates = oneSided;
       else if (anyOneSided.length > 0) candidates = anyOneSided;
     }
-    const exercise = pickRandom(candidates);
+    const exercise = pickExercise(candidates, ratings);
     unused = unused.filter((e) => e !== exercise);
 
     const added = exerciseSteps(exercise, remaining, options);
@@ -159,9 +192,13 @@ function buildSeconds(seconds: number, library: readonly Exercise[], options: Ro
 /** The exercises wind-down workouts pick from: only easy passive stretches and gentle mobility drills. */
 export const WIND_DOWN_EXERCISES = getExercises(WIND_DOWN_EXERCISE_IDS);
 
-/** A low intensity workout for after training, from `WIND_DOWN_EXERCISES`. */
-export function buildWindDownWorkout(minutes: number, options: RoutineOptions = ONE_HOLD_OPTIONS): WorkoutStep[] {
-  return buildWorkout(minutes, WIND_DOWN_EXERCISES, options);
+/** A low intensity workout for after training, from `WIND_DOWN_EXERCISES`, rated as in `buildWorkout`. */
+export function buildWindDownWorkout(
+  minutes: number,
+  options: RoutineOptions = ONE_HOLD_OPTIONS,
+  ratings: ExerciseRatings = {}
+): WorkoutStep[] {
+  return buildWorkout(minutes, WIND_DOWN_EXERCISES, options, ratings);
 }
 
 /** Share of a focus workout's minutes given to exercises for other areas, for variety. */
@@ -176,16 +213,19 @@ export const FOCUS_MOVEMENT_SHARE = 0.5;
  * Within an area, about `FOCUS_MOVEMENT_SHARE` of its time, and always at least one exercise, goes
  * to exercises that train its test in `tests` (its weakest movement), when there are any.
  * About `FOCUS_VARIETY_SHARE` of the workout goes to exercises for none of the areas. Then it's all
- * shuffled together.
+ * shuffled together. Exercises are rated as in `buildWorkout`: an area whose exercises you all
+ * disliked gets ones from the rest of the library instead.
  */
 export function buildFocusWorkout(
   minutes: number,
   areas: readonly ScoreArea[],
   tests: readonly string[] = [],
-  library: readonly Exercise[] = EXERCISES,
-  options: RoutineOptions = ONE_HOLD_OPTIONS
+  allExercises: readonly Exercise[] = EXERCISES,
+  options: RoutineOptions = ONE_HOLD_OPTIONS,
+  ratings: ExerciseRatings = {}
 ): WorkoutStep[] {
-  if (areas.length === 0) return buildWorkout(minutes, library, options);
+  if (areas.length === 0) return buildWorkout(minutes, allExercises, options, ratings);
+  const library = withoutDisliked(allExercises, ratings);
   // Shares are worked out in whole steps (minutes, or sets with sets on), so the parts add up.
   const unit = stepUnit(options);
   const roundTo = (seconds: number) => Math.round(seconds / unit) * unit;
@@ -196,7 +236,7 @@ export function buildFocusWorkout(
   const parts: WorkoutStep[][] = [];
   /** Adds a part of about `partSeconds` and returns how long it came to: a step over when only two-sided exercises were left for an odd step. */
   const build = (partSeconds: number, pool: readonly Exercise[]) => {
-    const steps = buildSeconds(partSeconds, pool, options);
+    const steps = buildSeconds(partSeconds, pool, options, ratings);
     steps.forEach((step) => used.add(step.exercise));
     parts.push(steps);
     return stepsSeconds(steps);
@@ -223,7 +263,9 @@ export function buildFocusWorkout(
     builtSeconds += areaSeconds;
   });
   const others = library.filter((e) => !e.areas.some((area) => areas.includes(area)));
-  if (total > builtSeconds) parts.push(buildSeconds(total - builtSeconds, others.length ? others : library, options));
+  if (total > builtSeconds) {
+    parts.push(buildSeconds(total - builtSeconds, others.length ? others : library, options, ratings));
+  }
   return shuffleExercises(parts.flat());
 }
 
