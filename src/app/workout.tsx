@@ -19,6 +19,7 @@ import { WorkoutPlayer } from '@/components/workout-player';
 import { Spacing } from '@/constants/theme';
 import { SCORE_AREAS, type ScoreArea } from '@/data/mobility-score';
 import { FLEXIBILITY_TESTS } from '@/data/mobility-tests';
+import { getExerciseRatings } from '@/db/exercise-ratings';
 import { getTotalSeconds, logSession } from '@/db/sessions';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDuration } from '@/lib/dates';
@@ -88,18 +89,28 @@ export default function WorkoutScreen() {
   // Built just after the first frame, so the "Building your routine" screen is up while it runs.
   const [steps, setSteps] = useState<WorkoutStep[] | null>(null);
   useEffect(() => {
-    const timer = setTimeout(() => {
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      // Likes and dislikes as they are now: rating an exercise mid-workout only changes later ones.
+      const ratings = await getExerciseRatings(db).catch((error) => {
+        console.error(error);
+        return {};
+      });
+      if (cancelled) return;
       const { enabled, setSeconds, setCount } = getSetsPreference();
       const options = { sets: enabled, setSeconds, setCount };
       const built =
         routine === 'focus'
-          ? buildFocusWorkout(totalMinutes, parseAreas(params.areas), parseTests(params.tests), undefined, options)
+          ? buildFocusWorkout(totalMinutes, parseAreas(params.areas), parseTests(params.tests), undefined, options, ratings)
           : routine === 'wind-down'
-            ? buildWindDownWorkout(totalMinutes, options)
-            : buildWorkout(totalMinutes, filterExercises(getWorkoutFilters()), options);
+            ? buildWindDownWorkout(totalMinutes, options, ratings)
+            : buildWorkout(totalMinutes, filterExercises(getWorkoutFilters()), options, ratings);
       setSteps(fast ? built.map((step) => ({ ...step, durationSeconds: FAST_STEP_SECONDS })) : built);
     });
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
     // Built once, from the params the screen opened with.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -170,6 +181,7 @@ export default function WorkoutScreen() {
           bufferMs={(fast ? FAST_BUFFER_SECONDS : BUFFER_SECONDS) * 1000}
           completeLabel="Complete workout"
           celebrate
+          canRate
           onComplete={complete}
           onBack={() => router.back()}
           onReport={

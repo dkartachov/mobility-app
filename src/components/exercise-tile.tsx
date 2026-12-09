@@ -5,6 +5,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-na
 
 import { Radius, Spacing } from '@/constants/theme';
 import type { Exercise } from '@/data/exercises';
+import type { ExerciseRating } from '@/db/exercise-ratings';
 
 import { Card } from './card';
 import { ExercisePhoto } from './exercise-photo';
@@ -22,15 +23,18 @@ const FIND_EGG_MS = 1200;
  * Opens the exercise, and lets you swipe on through the rest of the list it was picked from.
  * `eggs` are the exercises whose easter egg has been found: this one's photo is turned over to show
  * it, and the exercise screen shows it in place of the animation. Holding the tile calls `onFindEgg`.
+ * A liked or disliked exercise shows a thumb beside its tags.
  */
 export function ExerciseTile({
   exercise,
   list,
+  rating,
   eggs,
   onFindEgg,
 }: {
   exercise: Exercise;
   list: readonly Exercise[];
+  rating?: ExerciseRating;
   eggs?: ReadonlySet<string>;
   onFindEgg?: () => void;
 }) {
@@ -42,6 +46,7 @@ export function ExerciseTile({
   return (
     <PressableScale
       accessibilityRole="button"
+      accessibilityValue={rating ? { text: rating === 'like' ? 'Liked' : 'Disliked' } : undefined}
       delayLongPress={FIND_EGG_MS}
       onLongPress={exercise.easterEgg ? onFindEgg : undefined}
       onPress={() =>
@@ -64,6 +69,17 @@ export function ExerciseTile({
             {tags.map((tag) => (
               <Pill key={tag} label={tag} size="small" />
             ))}
+            {rating && (
+              <Icon
+                name={
+                  rating === 'like'
+                    ? { ios: 'hand.thumbsup.fill', android: 'thumb_up' }
+                    : { ios: 'hand.thumbsdown.fill', android: 'thumb_down' }
+                }
+                color={rating === 'like' ? 'tint' : 'textSecondary'}
+                size={16}
+              />
+            )}
           </View>
         </View>
         <Icon name={{ ios: 'chevron.right', android: 'chevron_right' }} color="textSecondary" size={16} />
@@ -125,6 +141,7 @@ const styles = StyleSheet.create({
   tags: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    alignItems: 'center',
     gap: Spacing.one + Spacing.half,
   },
 });

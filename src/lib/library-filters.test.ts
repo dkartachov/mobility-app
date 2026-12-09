@@ -25,7 +25,32 @@ describe('filterLibrary', () => {
   });
 
   it('needs a match in every group with a selection', () => {
-    expect(filterLibrary(ALL, { positions: ['seated'], equipment: [], types: ['passive'] })).toEqual([eitherWall]);
+    expect(filterLibrary(ALL, { ...NO_LIBRARY_FILTERS, positions: ['seated'], types: ['passive'] })).toEqual([
+      eitherWall,
+    ]);
+  });
+
+  describe('by rating', () => {
+    const ratings = { standing: 'like', 'seated band': 'dislike' } as const;
+
+    it('shows only liked exercises', () => {
+      expect(filterLibrary(ALL, { ...NO_LIBRARY_FILTERS, ratings: ['like'] }, ratings)).toEqual([standing]);
+    });
+
+    it('shows only disliked exercises', () => {
+      expect(filterLibrary(ALL, { ...NO_LIBRARY_FILTERS, ratings: ['dislike'] }, ratings)).toEqual([seatedBand]);
+    });
+
+    it('shows liked and disliked exercises, but not unrated ones, with both selected', () => {
+      expect(filterLibrary(ALL, { ...NO_LIBRARY_FILTERS, ratings: ['like', 'dislike'] }, ratings)).toEqual([
+        standing,
+        seatedBand,
+      ]);
+    });
+
+    it('counts as a filter', () => {
+      expect(hasLibraryFilters({ ...NO_LIBRARY_FILTERS, ratings: ['like'] })).toBe(true);
+    });
   });
 });
 

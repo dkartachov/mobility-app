@@ -34,3 +34,27 @@ export async function createTestDb(): Promise<SQLiteDatabase> {
   await migrateDbIfNeeded(typed);
   return typed;
 }
+
+type ChangeListener = (event: { tableName: string }) => void;
+
+/**
+ * A test database for screens, with what `expo-sqlite` gives components: mock the module with
+ * `useSQLiteContext: () => db` and `addDatabaseChangeListener: listen`. Every write tells the
+ * listeners which table it changed, so `useDbQuery` screens refresh like they do in the app.
+ */
+export async function createScreenTestDb() {
+  const db = await createTestDb();
+  const listeners = new Set<ChangeListener>();
+  const runAsync = db.runAsync.bind(db);
+  db.runAsync = (async (sql: string, ...params: never[]) => {
+    const result = await runAsync(sql, ...params);
+    const tableName = /(?:INTO|UPDATE|FROM)\s+(\w+)/i.exec(sql)?.[1];
+    if (tableName) listeners.forEach((listener) => listener({ tableName }));
+    return result;
+  }) as typeof db.runAsync;
+  const listen = (listener: ChangeListener) => {
+    listeners.add(listener);
+    return { remove: () => listeners.delete(listener) };
+  };
+  return { db, listen };
+}

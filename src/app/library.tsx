@@ -21,6 +21,7 @@ import {
   POSITIONS,
   searchExercises,
 } from '@/data/exercises';
+import { useExerciseRatings } from '@/db/exercise-ratings';
 import { useSoundEffect } from '@/hooks/use-sound-effect';
 import { useTheme } from '@/hooks/use-theme';
 import { haptic } from '@/lib/haptics';
@@ -28,6 +29,7 @@ import {
   filterLibrary,
   hasLibraryFilters,
   NO_LIBRARY_FILTERS,
+  RATING_FILTER_LABELS,
   toggleLibraryFilter,
   type LibraryFilters,
 } from '@/lib/library-filters';
@@ -37,6 +39,7 @@ const FILTER_CHIPS = [
   ...POSITIONS.map((value) => ({ group: 'positions' as const, value, label: POSITION_LABELS[value] })),
   ...EQUIPMENT.map((value) => ({ group: 'equipment' as const, value, label: EQUIPMENT_LABELS[value] })),
   ...EXERCISE_TYPES.map((value) => ({ group: 'types' as const, value, label: EXERCISE_TYPE_LABELS[value] })),
+  ...(['like', 'dislike'] as const).map((value) => ({ group: 'ratings' as const, value, label: RATING_FILTER_LABELS[value] })),
 ];
 
 export default function LibraryScreen() {
@@ -44,6 +47,7 @@ export default function LibraryScreen() {
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState<LibraryFilters>(NO_LIBRARY_FILTERS);
+  const ratings = useExerciseRatings();
   // Easter eggs found by holding a tile. They're only kept while the library is open, so they're
   // gone again next time.
   const [eggs, setEggs] = useState<ReadonlySet<string>>(new Set());
@@ -66,7 +70,7 @@ export default function LibraryScreen() {
   const listFilters = useDeferredValue(filters);
   const searching = listQuery.trim() !== '';
   const filtering = hasLibraryFilters(listFilters);
-  const results = filterLibrary(searchExercises(listQuery), listFilters);
+  const results = filterLibrary(searchExercises(listQuery), listFilters, ratings);
   const total = `${EXERCISES.length} ${EXERCISES.length === 1 ? 'exercise' : 'exercises'}`;
   const empty = searching
     ? `No exercises match "${listQuery.trim()}"${filtering ? ' with these filters' : ''}.`
@@ -142,9 +146,15 @@ export default function LibraryScreen() {
           </View>
         </View>
       }
-      extraData={eggs}
+      extraData={[eggs, ratings]}
       renderItem={({ item }) => (
-        <ExerciseTile exercise={item} list={results} eggs={eggs} onFindEgg={() => toggleEgg(item.id)} />
+        <ExerciseTile
+          exercise={item}
+          list={results}
+          rating={ratings?.[item.id]}
+          eggs={eggs}
+          onFindEgg={() => toggleEgg(item.id)}
+        />
       )}
     />
   );

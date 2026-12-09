@@ -13,6 +13,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ExerciseRatingButtons } from '@/components/exercise-rating-buttons';
 import { ExerciseVideo } from '@/components/exercise-video';
 import { Icon } from '@/components/icon';
 import { InstructionList } from '@/components/instruction-list';
@@ -61,6 +62,11 @@ type WorkoutPlayerProps = {
    * where feedback can't be sent, like a phone used offline.
    */
   onReport?: (exercise: WorkoutStep['exercise']) => void;
+  /**
+   * Shows like and dislike buttons for the exercise on screen. Left out where the exercises are
+   * fixed rather than picked for you, like the flexibility test's warm-up.
+   */
+  canRate?: boolean;
 };
 
 /**
@@ -76,6 +82,7 @@ export function WorkoutPlayer({
   onComplete,
   onBack,
   onReport,
+  canRate,
 }: WorkoutPlayerProps) {
   const insets = useSafeAreaInsets();
   const [reducer] = useState(() => createPlayerReducer(steps, bufferMs, sideSwitchBufferMs));
@@ -148,15 +155,19 @@ export function WorkoutPlayer({
       {/* In place of the stack header, which this screen hides. */}
       <View style={[styles.topBar, { paddingTop: insets.top }]}>
         <BackButton onPress={onBack} />
-        {onReport && (
-          <ReportButton
-            label="Report a problem with this exercise"
-            onPress={() => {
-              if (!state.paused && !finished) dispatch({ type: 'pause' });
-              onReport(step.exercise);
-            }}
-          />
-        )}
+        <View style={styles.topActions}>
+          {/* Rating doesn't pause: it only changes what later workouts pick. */}
+          {canRate && <ExerciseRatingButtons exerciseId={step.exercise.id} />}
+          {onReport && (
+            <ReportButton
+              label="Report a problem with this exercise"
+              onPress={() => {
+                if (!state.paused && !finished) dispatch({ type: 'pause' });
+                onReport(step.exercise);
+              }}
+            />
+          )}
+        </View>
       </View>
       <View>
         {/* Fades in each new exercise, rather than snapping to it; another side or set is the same exercise, so it stays. */}
@@ -422,6 +433,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     minHeight: HEADER_HEIGHT,
     paddingHorizontal: Spacing.screen,
+  },
+  topActions: {
+    flexDirection: 'row',
+    gap: Spacing.two,
   },
   status: {
     paddingHorizontal: Spacing.screen,

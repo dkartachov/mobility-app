@@ -4,6 +4,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Card } from '@/components/card';
+import { ExerciseRatingButtons } from '@/components/exercise-rating-buttons';
 import { ExerciseVideo } from '@/components/exercise-video';
 import { IconBadge } from '@/components/icon-badge';
 import { InstructionList } from '@/components/instruction-list';
@@ -41,7 +42,10 @@ export default function ExerciseScreen() {
 
   return (
     <ThemedView style={styles.screen}>
-      <Stack.Screen options={{ title: current.name }} />
+      {/* Rates the exercise swiped to, so each page's like and dislike apply to the one on screen. */}
+      <Stack.Screen
+        options={{ title: current.name, headerRight: () => <ExerciseRatingButtons exerciseId={current.id} /> }}
+      />
       <FlatList
         horizontal
         pagingEnabled

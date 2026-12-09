@@ -1,13 +1,26 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { WorkoutPlayer } from '@/components/workout-player';
 import { getExercise } from '@/data/exercises';
+import { getExerciseRatings } from '@/db/exercise-ratings';
+import { createScreenTestDb } from '@/test-utils/sqlite';
 
 // The figure runs its own animation loop, and the cues play sounds and speech.
 jest.mock('@/components/exercise-video', () => ({ ExerciseVideo: () => null }));
 jest.mock('@/hooks/use-workout-cues', () => ({ useWorkoutCues: () => undefined }));
 jest.mock('expo-keep-awake', () => ({ useKeepAwake: () => undefined }));
+
+// A real database, so likes and dislikes are saved and read back.
+let mockDb: Awaited<ReturnType<typeof createScreenTestDb>>;
+jest.mock('expo-sqlite', () => ({
+  useSQLiteContext: () => mockDb.db,
+  addDatabaseChangeListener: (listener: (event: { tableName: string }) => void) => mockDb.listen(listener),
+}));
+
+beforeEach(async () => {
+  mockDb = await createScreenTestDb();
+});
 
 const butterfly = getExercise('butterfly')!;
 const steps = [{ exercise: butterfly, durationSeconds: 60 }];
@@ -45,6 +58,47 @@ describe('workout player report button', () => {
     await renderPlayer();
 
     expect(screen.queryByRole('button', { name: 'Report a problem with this exercise' })).toBeNull();
+  });
+});
+
+describe('workout player rating buttons', () => {
+  async function renderRating(canRate?: boolean) {
+    await render(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <WorkoutPlayer
+          steps={steps}
+          bufferMs={5000}
+          completeLabel="Complete workout"
+          onComplete={jest.fn()}
+          onBack={jest.fn()}
+          canRate={canRate}
+        />
+      </SafeAreaProvider>
+    );
+  }
+
+  it('likes and dislikes the exercise on screen without pausing the workout', async () => {
+    await renderRating(true);
+    const like = () => screen.getByRole('button', { name: 'Like this exercise' });
+    const dislike = () => screen.getByRole('button', { name: 'Dislike this exercise' });
+
+    await fireEvent.press(like());
+    await waitFor(() => expect(like()).toBeSelected());
+    expect(await getExerciseRatings(mockDb.db)).toEqual({ butterfly: 'like' });
+
+    await fireEvent.press(dislike());
+    await waitFor(() => expect(dislike()).toBeSelected());
+    expect(like()).not.toBeSelected();
+    expect(await getExerciseRatings(mockDb.db)).toEqual({ butterfly: 'dislike' });
+
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy();
+  });
+
+  it("aren't shown where the exercises are fixed, like the test warm-up", async () => {
+    await renderRating();
+
+    expect(screen.queryByRole('button', { name: 'Like this exercise' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Dislike this exercise' })).toBeNull();
   });
 });
 

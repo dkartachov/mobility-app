@@ -61,6 +61,12 @@ const MIGRATIONS: string[] = [
     enabled INTEGER NOT NULL DEFAULT 1
   );
   `,
+  `
+  CREATE TABLE exercise_ratings (
+    exercise_id TEXT PRIMARY KEY,
+    rating TEXT NOT NULL CHECK (rating IN ('like', 'dislike'))
+  );
+  `,
 ];
 
 /** The `user_version` of a fully migrated database. */
