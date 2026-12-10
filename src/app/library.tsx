@@ -151,7 +151,7 @@ export default function LibraryScreen() {
         <ExerciseTile
           exercise={item}
           list={results}
-          rating={ratings?.[item.id]}
+          rating={ratings[item.id]}
           eggs={eggs}
           onFindEgg={() => toggleEgg(item.id)}
         />

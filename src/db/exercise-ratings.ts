@@ -11,11 +11,21 @@ export type ExerciseRating = 'like' | 'dislike';
 /** Each rated exercise's rating, by exercise ID. */
 export type ExerciseRatings = Readonly<Record<string, ExerciseRating>>;
 
-export async function getExerciseRatings(db: SQLiteDatabase): Promise<ExerciseRatings> {
-  const rows = await db.getAllAsync<{ exercise_id: string; rating: ExerciseRating }>(
-    'SELECT exercise_id, rating FROM exercise_ratings'
-  );
+type RatingRow = { exercise_id: string; rating: ExerciseRating };
+
+const SELECT_RATINGS = 'SELECT exercise_id, rating FROM exercise_ratings';
+
+function toRatings(rows: RatingRow[]): ExerciseRatings {
   return Object.fromEntries(rows.map((row) => [row.exercise_id, row.rating]));
+}
+
+export async function getExerciseRatings(db: SQLiteDatabase): Promise<ExerciseRatings> {
+  return toRatings(await db.getAllAsync<RatingRow>(SELECT_RATINGS));
+}
+
+/** `getExerciseRatings`, synchronously: a row per rated exercise at most, so it's quick. */
+export function getExerciseRatingsSync(db: SQLiteDatabase): ExerciseRatings {
+  return toRatings(db.getAllSync<RatingRow>(SELECT_RATINGS));
 }
 
 /** Rates an exercise, replacing any rating it had, or clears its rating with `null`. */
@@ -31,7 +41,10 @@ export async function setExerciseRating(db: SQLiteDatabase, exerciseId: string, 
   }
 }
 
-/** Every rating, kept up to date with changes made anywhere. `undefined` while loading. */
+/**
+ * Every rating, kept up to date with changes made anywhere. Read synchronously the first time, so
+ * the library's thumbs and the rating buttons are right as soon as they appear.
+ */
 export function useExerciseRatings() {
-  return useDbQuery(getExerciseRatings, ['exercise_ratings']);
+  return useDbQuery(getExerciseRatings, ['exercise_ratings'], getExerciseRatingsSync) ?? {};
 }

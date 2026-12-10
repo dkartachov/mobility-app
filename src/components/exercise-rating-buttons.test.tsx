@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
-import { getExerciseRatings } from '@/db/exercise-ratings';
-import { resetInstructions } from '@/lib/instructions';
+import { getExerciseRatings, setExerciseRating } from '@/db/exercise-ratings';
+import { markInstructionSeen, resetInstructions } from '@/lib/instructions';
 import { createScreenTestDb } from '@/test-utils/sqlite';
 
 import { DialogHost } from './dialog';
@@ -75,6 +75,37 @@ describe('ExerciseRatingButtons', () => {
     await fireEvent.press(dislike());
 
     expect(screen.getByText('Disliked')).toBeTruthy();
+  });
+
+  it('shows the saved rating on the first render', async () => {
+    await setExerciseRating(mockDb.db, 'butterfly', 'dislike');
+
+    await renderButtons();
+
+    expect(dislike()).toBeSelected();
+    expect(like()).not.toBeSelected();
+  });
+
+  it('shows a press straight away, before it has been saved', async () => {
+    markInstructionSeen('like');
+    mockDb.db.runAsync = () => new Promise(() => {});
+    await renderButtons();
+
+    await fireEvent.press(like());
+
+    expect(like()).toBeSelected();
+  });
+
+  it('goes back to the saved rating when saving fails', async () => {
+    markInstructionSeen('like');
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    mockDb.db.runAsync = () => Promise.reject(new Error('disk full'));
+    await renderButtons();
+
+    await fireEvent.press(like());
+
+    await waitFor(() => expect(like()).not.toBeSelected());
+    expect(await getExerciseRatings(mockDb.db)).toEqual({});
   });
 
   it('says what each button does to screen readers', async () => {

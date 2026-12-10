@@ -1,5 +1,5 @@
 import { useSQLiteContext } from 'expo-sqlite';
-import type { ComponentProps } from 'react';
+import { useState, type ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
@@ -22,16 +22,34 @@ const RATING_INSTRUCTIONS: Record<ExerciseRating, { title: string; message: stri
  * Round thumbs up and thumbs down buttons, sized like the header's back button, for liking or
  * disliking an exercise. Each one toggles: pressing the chosen one again clears it, and choosing one
  * clears the other. Saved straight away, for the next workout. The first like and the first dislike
- * each explain what they do in a dialog, which counts as seen once it's closed.
+ * each explain what they do in a dialog, which counts as seen once it's closed. A press shows
+ * straight away, rather than once the database has saved it and been read back.
  */
 export function ExerciseRatingButtons({ exerciseId }: { exerciseId: string }) {
   const db = useSQLiteContext();
-  const rating = useExerciseRatings()?.[exerciseId] ?? null;
+  const saved = useExerciseRatings()[exerciseId] ?? null;
+  // The rating just pressed, until it's saved and read back. Held while any write is still going,
+  // so quick presses don't flash the ones in between.
+  const [pressed, setPressed] = useState<{ exerciseId: string; rating: ExerciseRating | null }>();
+  const [writing, setWriting] = useState(0);
+  const pending =
+    pressed?.exerciseId === exerciseId && (writing > 0 || pressed.rating !== saved) ? pressed : undefined;
+  if (pressed && !pending) setPressed(undefined);
+  const rating = pending ? pending.rating : saved;
 
   const choose = (chosen: ExerciseRating) => {
     haptic.select();
     const clearing = rating === chosen;
-    setExerciseRating(db, exerciseId, clearing ? null : chosen).catch(console.error);
+    const next = clearing ? null : chosen;
+    setPressed({ exerciseId, rating: next });
+    setWriting((count) => count + 1);
+    setExerciseRating(db, exerciseId, next)
+      .catch((error) => {
+        // Back to what's saved, so the button doesn't show a rating that isn't.
+        console.error(error);
+        setPressed(undefined);
+      })
+      .finally(() => setWriting((count) => count - 1));
     if (!clearing && !isInstructionSeen(chosen)) {
       showDialog({
         ...RATING_INSTRUCTIONS[chosen],

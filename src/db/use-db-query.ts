@@ -11,10 +11,26 @@ import { AppState } from 'react-native';
  * date and the app may have been in the background overnight.
  *
  * Pass a module-level function as `query` so it keeps the same identity across renders.
+ *
+ * `querySync`, the same query run synchronously, fills in the first render instead of leaving it
+ * `undefined` until `query` comes back, which waits for the screen's first render to finish. Only
+ * for small, quick queries, since it holds up that render.
  */
-export function useDbQuery<T>(query: (db: SQLiteDatabase) => Promise<T>, tables: string[]) {
+export function useDbQuery<T>(
+  query: (db: SQLiteDatabase) => Promise<T>,
+  tables: string[],
+  querySync?: (db: SQLiteDatabase) => T
+) {
   const db = useSQLiteContext();
-  const [data, setData] = useState<T>();
+  const [data, setData] = useState<T | undefined>(() => {
+    try {
+      return querySync?.(db);
+    } catch (error) {
+      // `query` still runs below, so it's only late, as it would be without `querySync`.
+      console.error(error);
+      return undefined;
+    }
+  });
   const tablesKey = tables.join(',');
 
   useEffect(() => {

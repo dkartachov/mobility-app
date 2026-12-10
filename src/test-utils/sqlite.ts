@@ -19,6 +19,7 @@ export async function createTestDb(): Promise<SQLiteDatabase> {
     },
     getFirstAsync: async (sql: string, ...params: SQLInputValue[]) => sqlite.prepare(sql).get(...params) ?? null,
     getAllAsync: async (sql: string, ...params: SQLInputValue[]) => sqlite.prepare(sql).all(...params),
+    getAllSync: (sql: string, ...params: SQLInputValue[]) => sqlite.prepare(sql).all(...params),
     withTransactionAsync: async (task: () => Promise<void>) => {
       sqlite.exec('BEGIN');
       try {
