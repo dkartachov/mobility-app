@@ -2,12 +2,12 @@
  * Instructions that only show the first time something comes up, until reset from Settings. This
  * is about this phone's install rather than your data, so it lives in the key-value store and isn't
  * part of backups. To add some, list an id here and call `useFirstTimeInstructions` or
- * `useInstructionsUntilDone` with it.
+ * `useInstructionsUntilDone` with it, or `isInstructionSeen` and `markInstructionSeen` outside React.
  */
 import Storage from 'expo-sqlite/kv-store';
 import { useEffect, useState } from 'react';
 
-const INSTRUCTION_IDS = ['timeout', 'swipe-instructions'] as const;
+const INSTRUCTION_IDS = ['timeout', 'swipe-instructions', 'like', 'dislike'] as const;
 export type InstructionId = (typeof INSTRUCTION_IDS)[number];
 
 function storageKey(id: InstructionId) {
@@ -16,6 +16,13 @@ function storageKey(id: InstructionId) {
 
 function isSeen(id: InstructionId) {
   return Storage.getItemSync(storageKey(id)) === 'true';
+}
+
+/** Whether these instructions have been shown, for ones shown in response to a tap, like a dialog. */
+export const isInstructionSeen = isSeen;
+
+export function markInstructionSeen(id: InstructionId) {
+  Storage.setItemSync(storageKey(id), 'true');
 }
 
 export function resetInstructions() {
