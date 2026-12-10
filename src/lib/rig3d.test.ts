@@ -46,6 +46,7 @@ import {
   SHOULDER_ABDUCTION_3D,
   SHOULDER_EXTERNAL_ROTATION_3D,
   SHOULDER_PASS_THROUGHS_3D,
+  SHOULDER_PASS_THROUGH_CURLS_3D,
   SIDE_LYING_EXTERNAL_ROTATION_3D,
   SLEEPER_STRETCH_3D,
   THE_SAGITTARIUS_3D,
@@ -1808,6 +1809,84 @@ describe('3D clips', () => {
     for (const [x, y] of [[x0, y0], [x1, y1]]) {
       const nearest = Math.min(...[start.rightArm, start.leftArm].map((arm) => Math.hypot(x - hand(arm)[0], y - hand(arm)[1])));
       expect(nearest).toBeGreaterThan(10);
+    }
+  });
+
+  it('passes the band overhead to behind the back, holds the straight arms there a little above shoulder height, and bends the elbows three times to bring it to the shoulder blades with the upper arms still, in shoulder pass-through curls', () => {
+    const clip = SHOULDER_PASS_THROUGH_CURLS_3D;
+    const view = viewOf(clip.camera);
+    const skeletons = samples(clip).map(solvePose);
+    const start = skeletons[0];
+    const grip = distance(start.rightArm[2], start.leftArm[2]);
+    for (const { rightArm, leftArm, rightLeg, leftLeg, spine } of skeletons) {
+      // Standing still, the hands the same distance apart the whole way, as holding a towel or band,
+      // and level with each other.
+      expect(distance(spine[0], start.spine[0])).toBeCloseTo(0);
+      for (const [leg, first] of [[rightLeg, start.rightLeg], [leftLeg, start.leftLeg]] as const) expect(distance(leg[2], first[2])).toBeCloseTo(0);
+      expect(distance(rightArm[2], leftArm[2])).toBeCloseTo(grip);
+      expect(rightArm[2][1]).toBeCloseTo(leftArm[2][1]);
+    }
+    // A wide grip, in front of the hips to start and up over the head on the way.
+    expect(grip).toBeGreaterThan(3 * SKELETON.shoulder * 2);
+    expect(start.rightArm[2][0]).toBeGreaterThan(start.spine[0][0] + 20);
+    const top = skeletons.reduce((best, s) => (s.rightArm[2][1] > best.rightArm[2][1] ? s : best));
+    expect(top.rightArm[2][1]).toBeGreaterThan(top.head[1] + 60);
+
+    // The curls: from the straight arms held behind to the elbows bent, and back, three times. The
+    // still frame is the first time the band reaches the back.
+    const steps = 12;
+    const first = clip.stillFrame - steps;
+    const last = first + 3 * (2 * steps + 2);
+    const timeOf = (index: number) => clip.keyframes.slice(1, index + 1).reduce((total, frame) => total + frame.ms, 0);
+    const straight = solvePose(clip.keyframes[first].pose);
+    const bent = solvePose(clip.keyframes[clip.stillFrame].pose);
+    expect(solvePose(clip.keyframes[last].pose)).toEqual(straight);
+    // Held straight behind the body, a little above shoulder height: up from level, short of 45°.
+    for (const arm of [straight.rightArm, straight.leftArm]) {
+      expect(angleAt(arm[0], arm[1], arm[2])).toBeGreaterThan(170);
+      expect(arm[2][0]).toBeLessThan(arm[0][0] - 60);
+      const raised = (Math.asin((arm[2][1] - arm[0][1]) / distance(arm[0], arm[2])) * 180) / Math.PI;
+      expect(raised).toBeGreaterThan(5);
+      expect(raised).toBeLessThan(45);
+    }
+    // Bent, the band rests on the shoulder blades: against the back, below the shoulders and well
+    // above the middle of the back, with the elbows bent past 90°.
+    const band = midpoint(bent.rightArm[2], bent.leftArm[2]);
+    const neck = bent.spine[bent.spine.length - 1];
+    expect(band[0]).toBeGreaterThan(neck[0] - 30);
+    expect(band[0]).toBeLessThan(neck[0] - 20);
+    expect(band[1]).toBeLessThan(bent.rightArm[0][1]);
+    expect(band[1]).toBeGreaterThan(bent.spine[0][1] + 0.6 * SKELETON.torso);
+    for (const arm of [bent.rightArm, bent.leftArm]) expect(angleAt(arm[0], arm[1], arm[2])).toBeLessThan(90);
+    // The upper arms stay where they are the whole time the elbows bend and straighten, and the band
+    // comes to the back three times.
+    let bends = 0;
+    let wasBent = false;
+    for (let t = timeOf(first); t <= timeOf(last); t += 10) {
+      const s = solvePose(poseAt3(clip, t));
+      expect(distance(s.rightArm[1], straight.rightArm[1])).toBeLessThan(1);
+      expect(distance(s.leftArm[1], straight.leftArm[1])).toBeLessThan(1);
+      const isBent = distance(s.rightArm[2], bent.rightArm[2]) < 1;
+      if (isBent && !wasBent) bends++;
+      wasBent = isBent;
+      // Seen from behind, both arms reach back over the body and the head, and so does the band.
+      const frame = frameAt(clip, view, t);
+      const parts = frame.slots.map((slot) => slot.part);
+      for (const arm of ['rightArm', 'leftArm'] as const) {
+        expect(parts.indexOf(arm)).toBeGreaterThan(parts.indexOf('torso'));
+        expect(parts.indexOf(arm)).toBeGreaterThan(parts.indexOf('head'));
+      }
+      expect(frame.strap).not.toBe('');
+    }
+    expect(bends).toBe(3);
+    // The arms go under the body while they're in front of it, and change over only up over the head.
+    const orders = drawOrders(clip);
+    const over = (order: string) => order.split(' ').indexOf('leftArm') > order.split(' ').indexOf('torso');
+    expect(over(orders[0])).toBe(false);
+    for (let i = 1; i < orders.length; i++) {
+      if (over(orders[i]) === over(orders[i - 1])) continue;
+      const s = solvePose(poseAt3(clip, i * 10));
+      expect(s.rightArm[2][1]).toBeGreaterThan(s.head[1] + 60);
     }
   });
 
