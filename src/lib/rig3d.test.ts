@@ -1812,7 +1812,7 @@ describe('3D clips', () => {
     }
   });
 
-  it('passes the band overhead to behind the back, holds the straight arms there a little above shoulder height, and bends the elbows three times to bring it to the shoulder blades with the upper arms still, in shoulder pass-through curls', () => {
+  it('passes the band overhead to behind the back, holds the straight arms there a little above shoulder height, and bends the elbows three times to bring it in to the back with the arms kept at that angle, in shoulder pass-through curls', () => {
     const clip = SHOULDER_PASS_THROUGH_CURLS_3D;
     const view = viewOf(clip.camera);
     const skeletons = samples(clip).map(solvePose);
@@ -1849,23 +1849,25 @@ describe('3D clips', () => {
       expect(raised).toBeGreaterThan(5);
       expect(raised).toBeLessThan(45);
     }
-    // Bent, the band rests on the shoulder blades: against the back, below the shoulders and well
-    // above the middle of the back, with the elbows bent past 90°.
+    // Bent, the band rests against the back at the height the arms are held at, a little above the
+    // shoulders, just clear of their round (15) and no further, with the elbows bent past 90°.
     const band = midpoint(bent.rightArm[2], bent.leftArm[2]);
-    const neck = bent.spine[bent.spine.length - 1];
-    expect(band[0]).toBeGreaterThan(neck[0] - 30);
-    expect(band[0]).toBeLessThan(neck[0] - 20);
-    expect(band[1]).toBeLessThan(bent.rightArm[0][1]);
-    expect(band[1]).toBeGreaterThan(bent.spine[0][1] + 0.6 * SKELETON.torso);
+    const shoulder = bent.rightArm[0];
+    const behind = Math.hypot(band[0] - shoulder[0], band[1] - shoulder[1]);
+    expect(behind).toBeGreaterThan(15 + 3);
+    expect(behind).toBeLessThan(15 + 6);
+    expect(band[0]).toBeLessThan(shoulder[0]);
+    expect(band[1]).toBeGreaterThan(shoulder[1]);
     for (const arm of [bent.rightArm, bent.leftArm]) expect(angleAt(arm[0], arm[1], arm[2])).toBeLessThan(90);
-    // The upper arms stay where they are the whole time the elbows bend and straighten, and the band
-    // comes to the back three times.
+    // The whole arm, elbow, wrist and fingertips, stays at the angle it was held at, above level, the
+    // whole time the elbows bend and straighten, and the band comes to the back three times.
+    const held = (arm: readonly Vec3[], joint: number) => (Math.atan2(arm[joint][1] - arm[0][1], arm[0][0] - arm[joint][0]) * 180) / Math.PI;
+    const angle = held(straight.rightArm, 2);
     let bends = 0;
     let wasBent = false;
     for (let t = timeOf(first); t <= timeOf(last); t += 10) {
       const s = solvePose(poseAt3(clip, t));
-      expect(distance(s.rightArm[1], straight.rightArm[1])).toBeLessThan(1);
-      expect(distance(s.leftArm[1], straight.leftArm[1])).toBeLessThan(1);
+      for (const arm of [s.rightArm, s.leftArm]) for (const joint of [1, 2, 3]) expect(held(arm, joint)).toBeCloseTo(angle, 1);
       const isBent = distance(s.rightArm[2], bent.rightArm[2]) < 1;
       if (isBent && !wasBent) bends++;
       wasBent = isBent;

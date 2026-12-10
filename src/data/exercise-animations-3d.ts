@@ -6096,47 +6096,55 @@ export const SHOULDER_PASS_THROUGHS_3D: Clip3D = {
   ],
 };
 
-// --- Shoulder pass-through curls: a pass-through that stops behind the body with the straight arms a little above shoulder height, then the elbows bend to bring the band to the upper back and straighten again, the upper arms still ---
+// --- Shoulder pass-through curls: a pass-through that stops behind the body with the straight arms a little above shoulder height, then the elbows bend to bring the band in to the back at that height and straighten again ---
 
 /** Where the pass-through stops behind: 270 has the arms level, so this is a little above shoulder height. */
 const CURL_HOLD = 255;
-/** Half the torso's depth at the shoulder blades (`TORSO_SECTIONS` in `rig3d.ts`), plus half the band's width, so the band rests on the back. */
-const CURL_BACK = 22 + 4;
+/**
+ * How far behind the line between the shoulders the band comes to rest: the round of the shoulders
+ * (`SHOULDER_RADIUS` in `rig3d.ts`) and half the band's width. At the height of the arms, that's the
+ * top of the back at the base of the neck.
+ */
+const CURL_BACK = 15 + 4;
 /** Each bend and each straightening takes this many keyframes: the hands travel on arcs. */
 const CURL_STEPS = 12;
 
-/**
- * Seen from behind, the arms go under the body and the head while they're in front of it and over
- * them once they've gone past overhead to behind it, where they reach back toward the camera.
- * Their shoulder ends overlap the torso all the way through, so the order can't be left to depth:
- * the far arm stayed under the shoulder it reaches back from. They change at overhead, where they
- * really pass the body.
- */
 const ARMS_IN_FRONT: Pose3['behind'] = [['rightArm', 'torso'], ['leftArm', 'torso'], ['rightArm', 'head'], ['leftArm', 'head']];
 const ARMS_BEHIND: Pose3['behind'] = [['torso', 'rightArm'], ['torso', 'leftArm'], ['head', 'rightArm'], ['head', 'leftArm']];
-const curlPassAt = (degrees: number): Pose3 => ({ ...passAt(degrees), behind: degrees < 180 ? ARMS_IN_FRONT : ARMS_BEHIND });
+/** Back from the shoulders at the angle the arms are held at. */
+const CURL_BACK_AWAY: Vec3 = [Math.sin(radians(CURL_HOLD)), -Math.cos(radians(CURL_HOLD)), 0];
+/**
+ * The pass-through, with the elbows turned on the way down behind to stick out back along the angle
+ * the arms will be held at, rather than up, as the pass-through has them. Straight, that's a hair's
+ * difference, and it keeps the elbows at that angle from the first moment they bend.
+ */
+const curlPassAt = (degrees: number): Pose3 => {
+  const pose = passAt(degrees);
+  if (degrees <= 180) return { ...pose, behind: ARMS_IN_FRONT };
+  const turn = smooth(Math.min(1, (degrees - 180) / (CURL_HOLD - 180)));
+  const turned = (pin: Pin & { pole: Vec3 }) => ({ ...pin, pole: mix3(pin.pole, CURL_BACK_AWAY, turn) });
+  return {
+    ...pose,
+    behind: ARMS_BEHIND,
+    pins: { rightHand: turned(pose.pins!.rightHand as Pin & { pole: Vec3 }), leftHand: turned(pose.pins!.leftHand as Pin & { pole: Vec3 }) },
+  };
+};
 
 /**
  * The held pass-through with the elbows bent this far through the curl: 0 is the arms straight and 1
- * the band against the upper back. The upper arms stay where the straight arms put them. The hands
- * stay the band's width apart, as wide as they were, so each forearm turns on a cone around the
- * line across the shoulders, swinging down and forward from elbows held up behind the body: the
- * only way to the shoulder blades (over the top, the hands come to the back of the head).
+ * the band against the back. The arms stay at the angle they were held at the whole way, the band
+ * coming straight in toward the back at that height. The hands stay the band's width apart, so as
+ * they come in the elbows go back and a little in: seen from above, the arms make a W.
  */
 const passCurlAt = (bend: number): Pose3 => {
   const straight = passAt(CURL_HOLD);
   const skeleton = solvePose(straight);
-  const back = skeleton.spine[skeleton.spine.length - 1][0] - CURL_BACK;
-  // The elbow where the straight arm has it: a hair short of full length, it's bent a little.
-  const arm = ([shoulder, elbow, hand]: readonly Vec3[]): Pin & { pole: Vec3 } => {
-    // The forearm keeps the slant out to the side it had straight, which keeps the hand on the
-    // band, and turns round from pointing back with the upper arm, past straight down, to where
-    // the band reaches the back.
-    const flat = Math.hypot(hand[0] - elbow[0], hand[1] - elbow[1]);
-    const from = Math.atan2(hand[1] - elbow[1], hand[0] - elbow[0]);
-    const to = 2 * Math.PI - Math.acos((back - elbow[0]) / flat);
-    const angle = mix(from, to, bend);
-    return pinVia(shoulder, elbow, [elbow[0] + flat * Math.cos(angle), elbow[1] + flat * Math.sin(angle), hand[2]]);
+  const back = CURL_BACK_AWAY;
+  // The elbow sticks out back along the angle the arms are held at, so the whole arm stays at it.
+  const arm = ([shoulder, , hand]: readonly Vec3[]): Pin & { pole: Vec3 } => {
+    const reach = (hand[0] - shoulder[0]) * back[0] + (hand[1] - shoulder[1]) * back[1];
+    const behind = mix(reach, CURL_BACK, bend);
+    return { at: [shoulder[0] + back[0] * behind, shoulder[1] + back[1] * behind, hand[2]], pole: back };
   };
   return {
     ...straight,
@@ -6163,14 +6171,13 @@ const curlReps = (): Keyframe3[] => {
 
 export const SHOULDER_PASS_THROUGH_CURLS_3D: Clip3D = {
   view: '3d',
-  // From behind, a little to the right and level, on the upper body: the curl happens behind the
-  // back, so the band comes to rest on the shoulder blades in sight, and both arms show the same
-  // way, the elbows held up and out while the forearms drop toward the back. From the side the arms
-  // lie one over the other and the band points at the camera; from the front the body hides the
-  // band. Turned a little, the arms reaching back show going away from the shoulders, not out to the
-  // sides. Level, arms a little above shoulder height show a little above it, and the band held
-  // behind clears them: looking down, it lay along the arms reaching back toward the camera.
-  camera: { yaw: -80, pitch: 0, fit: 'upper' },
+  // From behind and well above, on the upper body: the arms bend and straighten in the plane they're
+  // held in, a little above level, and from above that plane opens out, the arms folding into a W
+  // as the band comes in to the base of the neck. Level with it the plane is edge on, and the hands
+  // only came and went toward the camera; from the side the arms lie one over the other, and from
+  // the front the body hides the band. Square to the back, both arms show the same way, and the
+  // band behind the back is in sight, over it.
+  camera: { yaw: -90, pitch: 45, fit: 'upper' },
   highlight: ['rightArm', 'leftArm'],
   handBand: true,
   // The band against the upper back, the first time.
