@@ -34,7 +34,8 @@ export function ExerciseTile({
 }: {
   exercise: Exercise;
   list: readonly Exercise[];
-  rating?: ExerciseRating;
+  /** Required, so no list of tiles forgets to show ratings. `undefined` for an unrated exercise. */
+  rating: ExerciseRating | undefined;
   eggs?: ReadonlySet<string>;
   onFindEgg?: () => void;
 }) {

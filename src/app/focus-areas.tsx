@@ -26,6 +26,7 @@ import {
   type TestScore,
 } from '@/data/mobility-score';
 import { FLEXIBILITY_TESTS, UNIT_LABELS, type FlexibilityTest, type Side, type Unit } from '@/data/mobility-tests';
+import { useExerciseRatings } from '@/db/exercise-ratings';
 import { useMobilityScore } from '@/db/mobility-tests';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -83,6 +84,7 @@ function FocusArea({ area, score, weakest }: { area: ScoreArea; score: MobilityS
   const areaScore = score.areas[area];
   const others = FLEXIBILITY_TESTS.filter((test) => test.area === area && test !== weakest);
   const exercises = weakest ? EXERCISES.filter((exercise) => exercise.trains?.includes(weakest.id)) : [];
+  const ratings = useExerciseRatings();
 
   return (
     <View style={styles.section}>
@@ -119,7 +121,7 @@ function FocusArea({ area, score, weakest }: { area: ScoreArea; score: MobilityS
             Exercises for {weakest!.name.toLowerCase()}
           </ThemedText>
           {exercises.map((exercise) => (
-            <ExerciseTile key={exercise.id} exercise={exercise} list={exercises} />
+            <ExerciseTile key={exercise.id} exercise={exercise} list={exercises} rating={ratings[exercise.id]} />
           ))}
         </>
       )}
