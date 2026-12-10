@@ -14,8 +14,9 @@ import { AppState } from 'react-native';
  *
  * `querySync`, the same query run synchronously, fills in the first render instead of leaving it
  * `undefined` until `query` comes back, which waits for the screen's first render to finish. Only
- * for small, quick queries, since it holds up that render. `query` then waits for a change, since
- * running it straight away would only read the same thing again and re-render everything using it.
+ * for small, quick queries, since it holds up that render. `query` still runs once it's mounted, to
+ * catch a change between the two reads, but only updates if it found something different, so it
+ * doesn't re-render everything using it with the same data.
  */
 export function useDbQuery<T>(
   query: (db: SQLiteDatabase) => Promise<T>,
@@ -25,7 +26,7 @@ export function useDbQuery<T>(
   const db = useSQLiteContext();
   const [first] = useState(() => readFirst(db, querySync));
   const [data, setData] = useState(first.data);
-  // Whether the first run of `query` below can be skipped, being already read by `querySync`.
+  // Whether the first run of `query` below only needs to update if it differs from `querySync`'s.
   const readSync = useRef(first.read);
   const tablesKey = tables.join(',');
 
@@ -33,14 +34,16 @@ export function useDbQuery<T>(
     let cancelled = false;
     const watched = new Set(tablesKey.split(','));
 
-    const run = () => {
+    const run = (unlessSameAs?: { data: T | undefined }) => {
       query(db).then((result) => {
-        if (!cancelled) setData(result);
+        if (cancelled) return;
+        if (unlessSameAs && JSON.stringify(result) === JSON.stringify(unlessSameAs.data)) return;
+        setData(result);
       }, console.error);
     };
 
-    if (readSync.current) readSync.current = false;
-    else run();
+    run(readSync.current ? first : undefined);
+    readSync.current = false;
     const subscription = addDatabaseChangeListener((event) => {
       if (watched.has(event.tableName)) run();
     });
@@ -53,7 +56,7 @@ export function useDbQuery<T>(
       subscription.remove();
       appState.remove();
     };
-  }, [db, query, tablesKey]);
+  }, [db, query, tablesKey, first]);
 
   return data;
 }

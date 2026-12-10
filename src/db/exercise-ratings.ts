@@ -13,7 +13,8 @@ export type ExerciseRatings = Readonly<Record<string, ExerciseRating>>;
 
 type RatingRow = { exercise_id: string; rating: ExerciseRating };
 
-const SELECT_RATINGS = 'SELECT exercise_id, rating FROM exercise_ratings';
+// Ordered, so the synchronous and asynchronous reads come out the same (see `useDbQuery`).
+const SELECT_RATINGS = 'SELECT exercise_id, rating FROM exercise_ratings ORDER BY exercise_id';
 
 function toRatings(rows: RatingRow[]): ExerciseRatings {
   return Object.fromEntries(rows.map((row) => [row.exercise_id, row.rating]));
