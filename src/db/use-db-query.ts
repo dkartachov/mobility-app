@@ -1,5 +1,5 @@
 import { addDatabaseChangeListener, useSQLiteContext, type SQLiteDatabase } from 'expo-sqlite';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 /**
@@ -14,7 +14,8 @@ import { AppState } from 'react-native';
  *
  * `querySync`, the same query run synchronously, fills in the first render instead of leaving it
  * `undefined` until `query` comes back, which waits for the screen's first render to finish. Only
- * for small, quick queries, since it holds up that render.
+ * for small, quick queries, since it holds up that render. `query` then waits for a change, since
+ * running it straight away would only read the same thing again and re-render everything using it.
  */
 export function useDbQuery<T>(
   query: (db: SQLiteDatabase) => Promise<T>,
@@ -22,15 +23,10 @@ export function useDbQuery<T>(
   querySync?: (db: SQLiteDatabase) => T
 ) {
   const db = useSQLiteContext();
-  const [data, setData] = useState<T | undefined>(() => {
-    try {
-      return querySync?.(db);
-    } catch (error) {
-      // `query` still runs below, so it's only late, as it would be without `querySync`.
-      console.error(error);
-      return undefined;
-    }
-  });
+  const [first] = useState(() => readFirst(db, querySync));
+  const [data, setData] = useState(first.data);
+  // Whether the first run of `query` below can be skipped, being already read by `querySync`.
+  const readSync = useRef(first.read);
   const tablesKey = tables.join(',');
 
   useEffect(() => {
@@ -43,7 +39,8 @@ export function useDbQuery<T>(
       }, console.error);
     };
 
-    run();
+    if (readSync.current) readSync.current = false;
+    else run();
     const subscription = addDatabaseChangeListener((event) => {
       if (watched.has(event.tableName)) run();
     });
@@ -59,4 +56,15 @@ export function useDbQuery<T>(
   }, [db, query, tablesKey]);
 
   return data;
+}
+
+function readFirst<T>(db: SQLiteDatabase, querySync?: (db: SQLiteDatabase) => T) {
+  if (!querySync) return { data: undefined, read: false };
+  try {
+    return { data: querySync(db), read: true };
+  } catch (error) {
+    // `query` runs as usual instead, so it's only late, as it would be without `querySync`.
+    console.error(error);
+    return { data: undefined, read: false };
+  }
 }

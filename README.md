@@ -129,7 +129,7 @@ Any library exercise can be liked or disliked with the thumbs up and thumbs down
 
 A workout reads the ratings as it's built (`src/lib/workout.ts`), so a rating changed mid-workout applies from the next one. Disliked exercises are left out of every routine. If that leaves a routine with nothing to choose from (every exercise that fits your daily filters disliked, say), it uses the disliked ones rather than not starting. In a focus workout, an area whose exercises are all disliked gets exercises from the rest of the library instead. Liked exercises are twice as likely to be picked at each step (`LIKED_WEIGHT`), and the other rules still hold: no exercise twice in a row, and none again until the rest of the pool has been used.
 
-The library shows a thumb on rated tiles, and has Liked and Disliked filters for finding them again, say to undo a dislike.
+Exercise tiles show a thumb when rated, in the library and on Focus areas (`ExerciseTile` requires a `rating`, so a new list can't leave it out). The library also has Liked and Disliked filters for finding them again, say to undo a dislike. Ratings are read synchronously for a screen's first render (`useDbQuery`'s `querySync`), so they don't appear a moment after the tiles.
 
 ## Cloud backups
 
