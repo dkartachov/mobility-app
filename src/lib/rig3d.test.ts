@@ -105,6 +105,7 @@ import {
   poseAt3,
   project,
   shiftedPose,
+  SHOULDER_RADIUS,
   SKELETON,
   solveJoint3,
   solvePose,
@@ -1852,12 +1853,13 @@ describe('3D clips', () => {
       expect(raised).toBeLessThan(45);
     }
     // Bent, the band rests against the back at the height the arms are held at, a little above the
-    // shoulders, just clear of their round (15) and no further, with the elbows bent past 90°.
-    const band = midpoint(bent.rightArm[2], bent.leftArm[2]);
+    // shoulders, just clear of their round and no further, with the elbows bent past 90°. The band
+    // runs through the middle of the fists, as `handBandLine` draws it, not the wrists.
+    const band = midpoint(midpoint(bent.rightArm[2], bent.rightArm[3]), midpoint(bent.leftArm[2], bent.leftArm[3]));
     const shoulder = bent.rightArm[0];
     const behind = Math.hypot(band[0] - shoulder[0], band[1] - shoulder[1]);
-    expect(behind).toBeGreaterThan(15 + 3);
-    expect(behind).toBeLessThan(15 + 6);
+    expect(behind).toBeGreaterThan(SHOULDER_RADIUS + 3);
+    expect(behind).toBeLessThan(SHOULDER_RADIUS + 6);
     expect(band[0]).toBeLessThan(shoulder[0]);
     expect(band[1]).toBeGreaterThan(shoulder[1]);
     for (const arm of [bent.rightArm, bent.leftArm]) expect(angleAt(arm[0], arm[1], arm[2])).toBeLessThan(90);

@@ -1,4 +1,4 @@
-import { distance, project, shiftedPose, SKELETON, solveJoint3, solvePose, strapPoints, viewOf, type ArmPose, type Bend, type Block, type Camera, type Clip3D, type Fingers, type Keyframe3, type LegPose, type Part, type Pin, type Pose3, type Skeleton, type Vec3 } from '@/lib/rig3d';
+import { distance, project, shiftedPose, SHOULDER_RADIUS, SKELETON, solveJoint3, solvePose, strapPoints, viewOf, type ArmPose, type Bend, type Block, type Camera, type Clip3D, type Fingers, type Keyframe3, type LegPose, type Part, type Pin, type Pose3, type Skeleton, type Vec3 } from '@/lib/rig3d';
 
 /** How high an ankle sits with the foot flat or the shin lying on the floor, and a wrist with the palm down. */
 const ANKLE_Y = 13;
@@ -6102,10 +6102,10 @@ export const SHOULDER_PASS_THROUGHS_3D: Clip3D = {
 const CURL_HOLD = 255;
 /**
  * How far behind the line between the shoulders the band comes to rest: the round of the shoulders
- * (`SHOULDER_RADIUS` in `rig3d.ts`) and half the band's width. At the height of the arms, that's the
- * top of the back at the base of the neck.
+ * and half the band's width. At the height of the arms, that's the top of the back at the base of
+ * the neck.
  */
-const CURL_BACK = 15 + 4;
+const CURL_BACK = SHOULDER_RADIUS + 4;
 /** Each bend and each straightening takes this many keyframes: the hands travel on arcs. */
 const CURL_STEPS = 12;
 
@@ -6159,19 +6159,20 @@ const curlPassAt = (degrees: number): Pose3 => {
 };
 
 /**
- * The held pass-through with the elbows bent this far through the curl: 0 is the arms straight and 1
- * the band against the back. The arms stay at the angle they were held at the whole way, the band
- * coming straight in toward the back at that height. The hands stay the band's width apart, so as
- * they come in the elbows go back and a little in: seen from above, the arms make a W.
+ * The held pass-through with the elbows bent this far through the curl, the wrists coming in to
+ * `wristBack` behind the line between the shoulders: 0 is the arms straight and 1 the band against
+ * the back. The arms stay at the angle they were held at the whole way, the band coming straight in
+ * toward the back at that height. The hands stay the band's width apart, so as they come in the
+ * elbows go back and a little in: seen from above, the arms make a W.
  */
-const passCurlAt = (bend: number): Pose3 => {
+const curlPose = (bend: number, wristBack: number): Pose3 => {
   const straight = passAt(CURL_HOLD);
   const skeleton = solvePose(straight);
   const back = CURL_BACK_AWAY;
   // The elbow sticks out back along the angle the arms are held at, so the whole arm stays at it.
   const arm = ([shoulder, , hand]: readonly Vec3[]): Pin & { pole: Vec3 } => {
     const reach = (hand[0] - shoulder[0]) * back[0] + (hand[1] - shoulder[1]) * back[1];
-    const behind = mix(reach, CURL_BACK, bend);
+    const behind = mix(reach, wristBack, bend);
     return { at: [shoulder[0] + back[0] * behind, shoulder[1] + back[1] * behind, hand[2]], pole: back };
   };
   const pose: Pose3 = {
@@ -6183,6 +6184,24 @@ const passCurlAt = (bend: number): Pose3 => {
   };
   return { ...pose, behind: curlOrder(pose) };
 };
+/**
+ * How far back the wrists stop for the band to rest `CURL_BACK` behind the shoulders. The band runs
+ * through the middle of the fists, and with the elbows bent the hands carry on from the forearms
+ * back toward the body, so the wrists stop further out: stopped at `CURL_BACK` themselves, they put
+ * the band through the shoulders and the neck.
+ */
+const CURL_WRIST_BACK = (() => {
+  let wristBack = CURL_BACK;
+  for (let i = 0; i < 6; i++) {
+    const { rightArm } = solvePose(curlPose(1, wristBack));
+    const [shoulder, , wrist, fingertips] = rightArm;
+    const fist = mix3(wrist, fingertips, 0.5);
+    const bandBack = (fist[0] - shoulder[0]) * CURL_BACK_AWAY[0] + (fist[1] - shoulder[1]) * CURL_BACK_AWAY[1];
+    wristBack += CURL_BACK - bandBack;
+  }
+  return wristBack;
+})();
+const passCurlAt = (bend: number): Pose3 => curlPose(bend, CURL_WRIST_BACK);
 const CURL_STRAIGHT = passCurlAt(0);
 const CURL_BENT = passCurlAt(1);
 /** How many times the elbows bend and straighten each time the band is behind. */
