@@ -1006,7 +1006,7 @@ const TORSO_SECTIONS = [
 ] as const;
 /** The rounded ends of the torso: a bar through the hip joints and one through the shoulders. */
 const HIP_RADIUS = 19;
-export const SHOULDER_RADIUS = 15;
+const SHOULDER_RADIUS = 15;
 const NECK_RADIUS = 11;
 
 function sectionAt(t: number, column: 1 | 2): number {
