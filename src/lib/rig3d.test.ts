@@ -620,13 +620,12 @@ describe('3D clips', () => {
 
     it('draws as many parts as the figure component makes room for', () => {
       // `exercise-figure-3d.tsx` sets up one shape for each of the six parts of the body, and one more
-      // for each hand a clip draws on its own, each upper arm or shoulder it draws again and each
-      // thumb. A part beyond that would never be drawn.
+      // for each hand a clip draws on its own, each upper arm it draws again and each thumb. A part
+      // beyond that would never be drawn.
       const view = viewOf(clip.camera);
       const pins = clip.keyframes[0].pose.pins;
       const thumbs = (pins?.rightHand?.palm ? 1 : 0) + (pins?.leftHand?.palm ? 1 : 0);
-      const expected =
-        6 + (clip.holds?.length ?? 0) + (clip.handsOnBody?.length ?? 0) + (clip.upperArmsOver?.length ?? 0) + (clip.shouldersOver?.length ?? 0) + thumbs;
+      const expected = 6 + (clip.holds?.length ?? 0) + (clip.handsOnBody?.length ?? 0) + (clip.upperArmsOver?.length ?? 0) + thumbs;
       expect(figureSlotCount(clip)).toBe(expected);
       for (let t = 0; t <= durationOf(clip); t += 100) {
         const { slots } = frameAt(clip, view, t);
@@ -1875,23 +1874,21 @@ describe('3D clips', () => {
       if (isBent && !wasBent) bends++;
       wasBent = isBent;
       // Seen from behind and above, both arms reach back over the body, and so does the band. The
-      // round of each shoulder is drawn again over its arm, so the arm comes out from under it rather
-      // than out of the neck, and the head, higher and nearer, is over them all.
+      // head, higher and nearer, is over them all.
       const frame = frameAt(clip, view, t);
       const parts = frame.slots.map((slot) => (slot.hand ? `${slot.part} hand` : slot.part));
       const torso = parts.indexOf('torso');
       for (const arm of ['rightArm', 'leftArm'] as const) {
         const at = parts.indexOf(arm);
         expect(at).toBeGreaterThan(torso);
-        expect(parts[at + 1]).toBe('torso hand');
         expect(at).toBeLessThan(parts.indexOf('head'));
       }
       expect(frame.strap).not.toBe('');
     }
     expect(bends).toBe(3);
     // Each arm goes under the body while it's in front of it, and changes over only up over the head,
-    // once it points up past the camera, the near arm a little before the far one. The shoulders'
-    // round is the same size either way, so it doesn't jump as they change over.
+    // once it points up past the camera, the near arm a little before the far one: its forearm and
+    // hand are clear of the body there.
     const orders = drawOrders(clip);
     for (const arm of ['rightArm', 'leftArm'] as const) {
       const over = (order: string) => order.split(' ').indexOf(arm) > order.split(' ').indexOf('torso');
@@ -1911,11 +1908,16 @@ describe('3D clips', () => {
       expect(parts.indexOf('rightLeg')).toBeLessThan(parts.indexOf('torso'));
       expect(parts.indexOf('leftLeg')).toBeLessThan(parts.indexOf('torso'));
     }
-    for (let t = 0; t <= durationOf(clip); t += 50) {
-      const frame = frameAt(clip, view, t);
-      const caps = frame.slots.filter((slot) => slot.part === 'torso' && slot.hand);
-      expect(caps).toHaveLength(2);
-      for (const cap of caps) expect(cap.outline).toBe('');
+    // The tops of the arms are over the shoulders all the way through, under the head: each upper arm
+    // is drawn again over the torso while its arm is behind it, so they never change sides.
+    for (let t = 0; t <= durationOf(clip); t += 10) {
+      const parts = frameAt(clip, view, t).slots.map((slot) => (slot.hand ? `${slot.part} hand` : slot.part));
+      const torso = parts.indexOf('torso');
+      for (const arm of ['rightArm', 'leftArm'] as const) {
+        const top = Math.max(parts.indexOf(arm), parts.indexOf(`${arm} hand`));
+        expect(top).toBeGreaterThan(torso);
+        expect(top).toBeLessThan(parts.indexOf('head'));
+      }
     }
   });
 
