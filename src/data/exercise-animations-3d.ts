@@ -1,4 +1,4 @@
-import { distance, shiftedPose, SKELETON, solveJoint3, solvePose, strapPoints, type ArmPose, type Bend, type Block, type Clip3D, type Fingers, type Keyframe3, type LegPose, type Pin, type Pose3, type Skeleton, type Vec3 } from '@/lib/rig3d';
+import { distance, project, shiftedPose, SKELETON, solveJoint3, solvePose, strapPoints, viewOf, type ArmPose, type Bend, type Block, type Camera, type Clip3D, type Fingers, type Keyframe3, type LegPose, type Part, type Pin, type Pose3, type Skeleton, type Vec3 } from '@/lib/rig3d';
 
 /** How high an ankle sits with the foot flat or the shin lying on the floor, and a wrist with the palm down. */
 const ANKLE_Y = 13;
@@ -6110,17 +6110,36 @@ const CURL_BACK = 15 + 4;
 const CURL_STEPS = 12;
 
 /**
- * Seen from behind and above, the arms go under the shoulders while they point forward of straight
- * at the camera, and over them once they point up past it, as they reach up and back toward the
- * camera. Their shoulder ends overlap the torso's all the way through, so the order can't be left to
- * depth: changing over at overhead, the round of the shoulders vanished under the arms as they went
- * by. Pointing at the camera, each arm is end on and its shoulder end round under it, so the change
- * doesn't show; the band changes sides about then too. The head stays over the arms all the way
- * through: from above it's nearer than the tops of the arms beside it.
+ * From behind, to the right and above: the arms bend and straighten in the plane they're held in, a
+ * little above level, and from above that plane opens out, the arms folding into a W as the band
+ * comes in to the base of the neck. Level with it the plane is edge on, and the hands only came and
+ * went toward the camera; from the side the arms lie one over the other, and from the front the
+ * body hides the band. Square to the back the figure looked flat; turned a little to the right it
+ * has depth, the band's path back toward the body shows, and both arms stay clear of the body and
+ * wide apart. Turned further, the near arm pointed at the camera in the hold and tucked in against
+ * the body in the curl.
  */
-const CURL_ARMS_OVER = 135;
-const ARMS_IN_FRONT: Pose3['behind'] = [['rightArm', 'torso'], ['leftArm', 'torso'], ['rightArm', 'head'], ['leftArm', 'head']];
-const ARMS_BEHIND: Pose3['behind'] = [['torso', 'rightArm'], ['torso', 'leftArm'], ['rightArm', 'head'], ['leftArm', 'head']];
+const CURL_CAMERA: Camera = { yaw: -70, pitch: 40, fit: 'upper' };
+const CURL_VIEW = viewOf(CURL_CAMERA);
+/**
+ * Which side of the torso each arm is drawn on, and the legs and the head. Seen from behind and
+ * above, an arm goes under the shoulders while it points away from the camera, and over them once it
+ * points up past it, as it reaches up and back toward the camera. Its shoulder end overlaps the
+ * torso's all the way through, so the order can't be left to depth: changing over at overhead, the
+ * round of the shoulders vanished under the arms as they went by. Pointing at the camera, the arm is
+ * end on and its shoulder end round under it, so the change doesn't show; the band changes sides
+ * about then too. The near arm gets there first, the far one a little later. The head stays over the
+ * arms all the way through: from above it's nearer than the tops of the arms beside it. The hips
+ * cover the tops of the legs: drawn by depth, the near leg came over the far hip.
+ */
+const curlOrder = (pose: Pose3): Pose3['behind'] => {
+  const skeleton = solvePose(pose);
+  const side = (part: 'rightArm' | 'leftArm'): [Part, Part] => {
+    const [shoulder, elbow] = skeleton[part];
+    return project(CURL_VIEW, elbow)[2] > project(CURL_VIEW, shoulder)[2] ? ['torso', part] : [part, 'torso'];
+  };
+  return [['rightLeg', 'torso'], ['leftLeg', 'torso'], side('rightArm'), side('leftArm'), ['rightArm', 'head'], ['leftArm', 'head']];
+};
 /** Back from the shoulders at the angle the arms are held at. */
 const CURL_BACK_AWAY: Vec3 = [Math.sin(radians(CURL_HOLD)), -Math.cos(radians(CURL_HOLD)), 0];
 /**
@@ -6129,7 +6148,8 @@ const CURL_BACK_AWAY: Vec3 = [Math.sin(radians(CURL_HOLD)), -Math.cos(radians(CU
  * difference, and it keeps the elbows at that angle from the first moment they bend.
  */
 const curlPassAt = (degrees: number): Pose3 => {
-  const pose = { ...passAt(degrees), behind: degrees < CURL_ARMS_OVER ? ARMS_IN_FRONT : ARMS_BEHIND };
+  const pass = passAt(degrees);
+  const pose = { ...pass, behind: curlOrder(pass) };
   if (degrees <= 180) return pose;
   const turn = smooth(Math.min(1, (degrees - 180) / (CURL_HOLD - 180)));
   const turned = (pin: Pin & { pole: Vec3 }) => ({ ...pin, pole: mix3(pin.pole, CURL_BACK_AWAY, turn) });
@@ -6155,14 +6175,14 @@ const passCurlAt = (bend: number): Pose3 => {
     const behind = mix(reach, CURL_BACK, bend);
     return { at: [shoulder[0] + back[0] * behind, shoulder[1] + back[1] * behind, hand[2]], pole: back };
   };
-  return {
+  const pose: Pose3 = {
     ...straight,
-    behind: ARMS_BEHIND,
     pins: {
       rightHand: arm(skeleton.rightArm),
       leftHand: arm(skeleton.leftArm),
     },
   };
+  return { ...pose, behind: curlOrder(pose) };
 };
 const CURL_STRAIGHT = passCurlAt(0);
 const CURL_BENT = passCurlAt(1);
@@ -6180,13 +6200,7 @@ const curlReps = (): Keyframe3[] => {
 
 export const SHOULDER_PASS_THROUGH_CURLS_3D: Clip3D = {
   view: '3d',
-  // From behind and well above, on the upper body: the arms bend and straighten in the plane they're
-  // held in, a little above level, and from above that plane opens out, the arms folding into a W
-  // as the band comes in to the base of the neck. Level with it the plane is edge on, and the hands
-  // only came and went toward the camera; from the side the arms lie one over the other, and from
-  // the front the body hides the band. Square to the back, both arms show the same way, and the
-  // band behind the back is in sight, over it.
-  camera: { yaw: -90, pitch: 45, fit: 'upper' },
+  camera: CURL_CAMERA,
   highlight: ['rightArm', 'leftArm'],
   handBand: true,
   // Reaching back over the back toward the camera, the tops of the arms covered the round of the

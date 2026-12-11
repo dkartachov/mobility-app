@@ -1889,20 +1889,28 @@ describe('3D clips', () => {
       expect(frame.strap).not.toBe('');
     }
     expect(bends).toBe(3);
-    // The arms go under the body while they're in front of it, and change over only up over the head,
-    // once they point up past the camera. The shoulders' round is the same size either way, so it
-    // doesn't jump as they change over.
+    // Each arm goes under the body while it's in front of it, and changes over only up over the head,
+    // once it points up past the camera, the near arm a little before the far one. The shoulders'
+    // round is the same size either way, so it doesn't jump as they change over.
     const orders = drawOrders(clip);
-    const over = (order: string) => order.split(' ').indexOf('leftArm') > order.split(' ').indexOf('torso');
-    expect(over(orders[0])).toBe(false);
-    let changes = 0;
-    for (let i = 1; i < orders.length; i++) {
-      if (over(orders[i]) === over(orders[i - 1])) continue;
-      changes++;
-      const s = solvePose(poseAt3(clip, i * 10));
-      expect(s.rightArm[2][1]).toBeGreaterThan(s.head[1] + 30);
+    for (const arm of ['rightArm', 'leftArm'] as const) {
+      const over = (order: string) => order.split(' ').indexOf(arm) > order.split(' ').indexOf('torso');
+      expect(over(orders[0])).toBe(false);
+      let changes = 0;
+      for (let i = 1; i < orders.length; i++) {
+        if (over(orders[i]) === over(orders[i - 1])) continue;
+        changes++;
+        const s = solvePose(poseAt3(clip, i * 10));
+        expect(s[arm][2][1]).toBeGreaterThan(s.head[1] + 30);
+      }
+      expect(changes).toBe(2);
     }
-    expect(changes).toBe(2);
+    // Seen from above, the hips cover the tops of the legs all the way through.
+    for (const order of orders) {
+      const parts = order.split(' ');
+      expect(parts.indexOf('rightLeg')).toBeLessThan(parts.indexOf('torso'));
+      expect(parts.indexOf('leftLeg')).toBeLessThan(parts.indexOf('torso'));
+    }
     for (let t = 0; t <= durationOf(clip); t += 50) {
       const frame = frameAt(clip, view, t);
       const caps = frame.slots.filter((slot) => slot.part === 'torso' && slot.hand);
