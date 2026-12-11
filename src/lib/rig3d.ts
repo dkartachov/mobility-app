@@ -259,17 +259,13 @@ export type Clip3D = {
    * is drawn again over the torso, as its forearm is for `handsOnBody`: the shoulder end stays in
    * front of the shoulder it hangs from, though the forearm and hand have gone in under the chest.
    * Ordered whole, the round of the shoulder covered the top of the arm the moment it went behind.
-   * The arm still goes under the head, the legs and the other arm.
+   * It keeps the tops of the arms over the shoulders through a turn that takes them from one side of
+   * the torso to the other, too: in shoulder pass-through curls, seen from behind and above, the
+   * hands go from in front of the hips to behind the back, and ordered whole, the shoulders covered
+   * the tops of the arms and then vanished under them as the arms changed sides overhead. The arm
+   * still goes under the head, the legs and the other arm.
    */
   upperArmsOver?: readonly ('rightArm' | 'leftArm')[];
-  /**
-   * Arms whose shoulder's round is drawn again over them, in the torso's color, for arms that come
-   * over the torso by reaching back toward the camera from it, like arms held out behind the back
-   * seen from behind and above (shoulder pass-through curls). Ordered whole, the top of the arm
-   * covered the round of its shoulder, and the arm looked to grow out of the neck. The rest of the
-   * arm stays over the torso. While the arm is under the torso, the shoulder covers it anyway.
-   */
-  shouldersOver?: readonly ('rightArm' | 'leftArm')[];
   scenery?: readonly Block[];
   /**
    * A strap looped around the ball of this foot, with an end held in each hand. With a `hand`, that
@@ -990,13 +986,13 @@ function handShape(view: Mat3, wrist: Vec3, fingers: FingerJoints): string {
 
 /**
  * How many shapes `traceFigure` makes for a clip: one for each of the six parts of the body, one
- * for each hand, upper arm or shoulder it draws again on its own, and one for each thumb, which needs its own shape to go
+ * for each hand or upper arm it draws again on its own, and one for each thumb, which needs its own shape to go
  * over its hand with an outline.
  */
 export function figureSlotCount(clip: Clip3D): number {
   const pins = clip.keyframes[0].pose.pins;
   const thumbs = (pins?.rightHand?.palm ? 1 : 0) + (pins?.leftHand?.palm ? 1 : 0);
-  return 6 + (clip.holds?.length ?? 0) + (clip.handsOnBody?.length ?? 0) + (clip.upperArmsOver?.length ?? 0) + (clip.shouldersOver?.length ?? 0) + thumbs;
+  return 6 + (clip.holds?.length ?? 0) + (clip.handsOnBody?.length ?? 0) + (clip.upperArmsOver?.length ?? 0) + thumbs;
 }
 
 /** The torso's cross-section along the spine from the hips: how far along, then half its width and half its depth there. */
@@ -1828,13 +1824,6 @@ function dumbbellShape(view: Mat3, arm: readonly Vec3[], palm: Vec3 | undefined)
 const HELD_HAND_OUTLINE_FROM = 0.6;
 /** How far along the forearm from the elbow the outline of a forearm drawn on its own over the torso starts. */
 const RESTING_FOREARM_OUTLINE_FROM = 0.4;
-/**
- * The round of a shoulder drawn again over its arm (`Clip3D.shouldersOver`) reaches as far as the
- * outline round the top of the arm, which is drawn in the background color 4.5 out from it (`OUTLINE`
- * in `exercise-figure-3d.tsx`; change them together). The shoulder's own round, a little smaller,
- * left an arc of the arm's outline showing on the back past it.
- */
-const SHOULDER_CAP_RADIUS = ARM_RADII[0][0] + 4.5;
 /** How far along the upper arm from the shoulder the outline of an upper arm drawn on its own over the torso stops, which keeps the outline off the elbow. */
 const THREADED_UPPER_ARM_OUTLINE_TO = 0.6;
 
@@ -1886,9 +1875,7 @@ export function traceFigure(
   /** Whether, and how, a face turned toward the camera gets its nose, see `Clip3D.nose`. */
   nose: NoseStyle = true,
   /** Arms whose upper arm is drawn again over the torso while they're behind it, see `Clip3D.upperArmsOver`. */
-  upperArmsOver?: Clip3D['upperArmsOver'],
-  /** Arms whose shoulder's round is drawn again over them, see `Clip3D.shouldersOver`. */
-  shouldersOver?: Clip3D['shouldersOver']
+  upperArmsOver?: Clip3D['upperArmsOver']
 ): FigureFrame {
   'worklet';
   const flat = (points: readonly Vec3[]): Vec3[] => {
@@ -2115,34 +2102,6 @@ export function traceFigure(
     }
   }
 
-  // The round of a shoulder drawn again just over its arm, in the torso's color and shade, so it caps
-  // the top of an arm reaching back over the torso toward the camera. It has no outline: around the
-  // inside of the shoulder it's on the torso, where one would draw a seam. Under everything else
-  // that's over the arm, the head included.
-  if (shouldersOver) {
-    for (let i = 0; i < shouldersOver.length; i++) {
-      const armPart = shouldersOver[i];
-      const arm = armPart === 'rightArm' ? rightArm : leftArm;
-      let own = -1;
-      let torsoAt = -1;
-      for (let k = 0; k < slots.length; k++) {
-        if (slots[k].hand) continue;
-        if (slots[k].part === armPart) own = k;
-        if (slots[k].part === 'torso') torsoAt = k;
-      }
-      if (own < 0 || torsoAt < 0) continue;
-      slots.splice(Math.max(own, torsoAt) + 1, 0, {
-        part: 'torso',
-        d: disc(arm[0], SHOULDER_CAP_RADIUS, SHOULDER_CAP_RADIUS),
-        outline: '',
-        hand: true,
-        shade: slots[torsoAt].shade,
-        accent: slots[torsoAt].accent,
-        fingers: '',
-      });
-    }
-  }
-
   // A hand holding a limb goes over it, wherever its arm is. Its outline starts partway along the
   // hand, so it's kept apart from what it holds without a line across its own wrist.
   if (holds) {
@@ -2332,7 +2291,7 @@ export function frameAt(clip: Clip3D, view: Mat3, timeMs: number): FigureFrame {
   const travel = travelOf(clip, pose);
   const skeleton = solvePose(clip.follow ? shiftedPose(pose, -travel) : pose);
   const behind = pose.behind ? (clip.behind ? [...clip.behind, ...pose.behind] : pose.behind) : clip.behind;
-  const frame = traceFigure(skeleton, view, clip.highlight, clip.strap, clip.phone, clip.phone ? phoneReading(clip, skeleton) : undefined, clip.over, behind, clip.holds, clip.handsOnBody, clip.dumbbells, clip.nose ?? true, clip.upperArmsOver, clip.shouldersOver);
+  const frame = traceFigure(skeleton, view, clip.highlight, clip.strap, clip.phone, clip.phone ? phoneReading(clip, skeleton) : undefined, clip.over, behind, clip.holds, clip.handsOnBody, clip.dumbbells, clip.nose ?? true, clip.upperArmsOver);
   if (clip.miniBand) {
     const [front, back] = miniBandPoints(skeleton, view, clip.miniBand);
     frame.strap += lineThrough(view, front);

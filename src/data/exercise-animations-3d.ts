@@ -6123,14 +6123,13 @@ const CURL_CAMERA: Camera = { yaw: -70, pitch: 40, fit: 'upper' };
 const CURL_VIEW = viewOf(CURL_CAMERA);
 /**
  * Which side of the torso each arm is drawn on, and the legs and the head. Seen from behind and
- * above, an arm goes under the shoulders while it points away from the camera, and over them once it
- * points up past it, as it reaches up and back toward the camera. Its shoulder end overlaps the
- * torso's all the way through, so the order can't be left to depth: changing over at overhead, the
- * round of the shoulders vanished under the arms as they went by. Pointing at the camera, the arm is
- * end on and its shoulder end round under it, so the change doesn't show; the band changes sides
- * about then too. The near arm gets there first, the far one a little later. The head stays over the
- * arms all the way through: from above it's nearer than the tops of the arms beside it. The hips
- * cover the tops of the legs: drawn by depth, the near leg came over the far hip.
+ * above, an arm is behind the body while it points away from the camera, the band in front of the
+ * hips, and in front of it once it points toward the camera, reaching up and back. Its upper arm is
+ * drawn over the torso either way (`upperArmsOver` on the clip), so what changes sides is the
+ * forearm and hand, and they change over up over the head, clear of the body, where it doesn't
+ * show. The near arm gets there first, the far one a little later. The head stays over the arms all
+ * the way through: from above it's nearer than the tops of the arms beside it. The hips cover the
+ * tops of the legs: drawn by depth, the near leg came over the far hip.
  */
 const curlOrder = (pose: Pose3): Pose3['behind'] => {
   const skeleton = solvePose(pose);
@@ -6203,9 +6202,10 @@ export const SHOULDER_PASS_THROUGH_CURLS_3D: Clip3D = {
   camera: CURL_CAMERA,
   highlight: ['rightArm', 'leftArm'],
   handBand: true,
-  // Reaching back over the back toward the camera, the tops of the arms covered the round of the
-  // shoulders, and the arms looked to come out of the neck.
-  shouldersOver: ['rightArm', 'leftArm'],
+  // The tops of the arms stay over the shoulders all the way through. Ordered whole, the shoulders
+  // covered them while the band was in front, then vanished under them as each arm changed sides
+  // overhead. The forearms and hands still go behind the body while the band is in front.
+  upperArmsOver: ['rightArm', 'leftArm'],
   // The band against the upper back, the first time.
   stillFrame: 2 + PASS_STEPS + 2 * CURL_STEPS,
   keyframes: [
