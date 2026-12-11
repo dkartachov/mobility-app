@@ -857,7 +857,7 @@ const ALL_EXERCISES: Exercise[] = [
     instructions: [
       'Hold a towel or band in front of your hips with a wide grip, arms straight',
       'Lift it overhead and stop partway down behind you, arms a little above shoulder height, palms facing away',
-      'Keep your upper arms still and ribs down, then slowly bend your elbows to bring it to your upper back and straighten them again',
+      'Keep your arms at that height and your ribs down, then slowly bend your elbows to bring it in to your upper back and straighten them again',
     ],
     photo: require('@/assets/images/exercises/shoulder-pass-through-curls.png'),
     animation: SHOULDER_PASS_THROUGH_CURLS_3D,

@@ -98,6 +98,7 @@ import {
   DUMBBELL,
   dumbbellPlacement,
   frameAt,
+  figureSlotCount,
   framedJoints,
   HAND,
   miniBandPoints,
@@ -619,12 +620,14 @@ describe('3D clips', () => {
 
     it('draws as many parts as the figure component makes room for', () => {
       // `exercise-figure-3d.tsx` sets up one shape for each of the six parts of the body, and one more
-      // for each hand a clip draws on its own, each upper arm it draws again and each thumb. A part
-      // beyond that would never be drawn.
+      // for each hand a clip draws on its own, each upper arm or shoulder it draws again and each
+      // thumb. A part beyond that would never be drawn.
       const view = viewOf(clip.camera);
       const pins = clip.keyframes[0].pose.pins;
       const thumbs = (pins?.rightHand?.palm ? 1 : 0) + (pins?.leftHand?.palm ? 1 : 0);
-      const expected = 6 + (clip.holds?.length ?? 0) + (clip.handsOnBody?.length ?? 0) + (clip.upperArmsOver?.length ?? 0) + thumbs;
+      const expected =
+        6 + (clip.holds?.length ?? 0) + (clip.handsOnBody?.length ?? 0) + (clip.upperArmsOver?.length ?? 0) + (clip.shouldersOver?.length ?? 0) + thumbs;
+      expect(figureSlotCount(clip)).toBe(expected);
       for (let t = 0; t <= durationOf(clip); t += 100) {
         const { slots } = frameAt(clip, view, t);
         expect(slots).toHaveLength(expected);
@@ -1871,24 +1874,40 @@ describe('3D clips', () => {
       const isBent = distance(s.rightArm[2], bent.rightArm[2]) < 1;
       if (isBent && !wasBent) bends++;
       wasBent = isBent;
-      // Seen from behind, both arms reach back over the body and the head, and so does the band.
+      // Seen from behind and above, both arms reach back over the body, and so does the band. The
+      // round of each shoulder is drawn again over its arm, so the arm comes out from under it rather
+      // than out of the neck, and the head, higher and nearer, is over them all.
       const frame = frameAt(clip, view, t);
-      const parts = frame.slots.map((slot) => slot.part);
+      const parts = frame.slots.map((slot) => (slot.hand ? `${slot.part} hand` : slot.part));
+      const torso = parts.indexOf('torso');
       for (const arm of ['rightArm', 'leftArm'] as const) {
-        expect(parts.indexOf(arm)).toBeGreaterThan(parts.indexOf('torso'));
-        expect(parts.indexOf(arm)).toBeGreaterThan(parts.indexOf('head'));
+        const at = parts.indexOf(arm);
+        expect(at).toBeGreaterThan(torso);
+        expect(parts[at + 1]).toBe('torso hand');
+        expect(at).toBeLessThan(parts.indexOf('head'));
       }
       expect(frame.strap).not.toBe('');
     }
     expect(bends).toBe(3);
-    // The arms go under the body while they're in front of it, and change over only up over the head.
+    // The arms go under the body while they're in front of it, and change over only up over the head,
+    // once they point up past the camera. The shoulders' round is the same size either way, so it
+    // doesn't jump as they change over.
     const orders = drawOrders(clip);
     const over = (order: string) => order.split(' ').indexOf('leftArm') > order.split(' ').indexOf('torso');
     expect(over(orders[0])).toBe(false);
+    let changes = 0;
     for (let i = 1; i < orders.length; i++) {
       if (over(orders[i]) === over(orders[i - 1])) continue;
+      changes++;
       const s = solvePose(poseAt3(clip, i * 10));
-      expect(s.rightArm[2][1]).toBeGreaterThan(s.head[1] + 60);
+      expect(s.rightArm[2][1]).toBeGreaterThan(s.head[1] + 30);
+    }
+    expect(changes).toBe(2);
+    for (let t = 0; t <= durationOf(clip); t += 50) {
+      const frame = frameAt(clip, view, t);
+      const caps = frame.slots.filter((slot) => slot.part === 'torso' && slot.hand);
+      expect(caps).toHaveLength(2);
+      for (const cap of caps) expect(cap.outline).toBe('');
     }
   });
 

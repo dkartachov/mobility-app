@@ -6109,8 +6109,18 @@ const CURL_BACK = 15 + 4;
 /** Each bend and each straightening takes this many keyframes: the hands travel on arcs. */
 const CURL_STEPS = 12;
 
+/**
+ * Seen from behind and above, the arms go under the shoulders while they point forward of straight
+ * at the camera, and over them once they point up past it, as they reach up and back toward the
+ * camera. Their shoulder ends overlap the torso's all the way through, so the order can't be left to
+ * depth: changing over at overhead, the round of the shoulders vanished under the arms as they went
+ * by. Pointing at the camera, each arm is end on and its shoulder end round under it, so the change
+ * doesn't show; the band changes sides about then too. The head stays over the arms all the way
+ * through: from above it's nearer than the tops of the arms beside it.
+ */
+const CURL_ARMS_OVER = 135;
 const ARMS_IN_FRONT: Pose3['behind'] = [['rightArm', 'torso'], ['leftArm', 'torso'], ['rightArm', 'head'], ['leftArm', 'head']];
-const ARMS_BEHIND: Pose3['behind'] = [['torso', 'rightArm'], ['torso', 'leftArm'], ['head', 'rightArm'], ['head', 'leftArm']];
+const ARMS_BEHIND: Pose3['behind'] = [['torso', 'rightArm'], ['torso', 'leftArm'], ['rightArm', 'head'], ['leftArm', 'head']];
 /** Back from the shoulders at the angle the arms are held at. */
 const CURL_BACK_AWAY: Vec3 = [Math.sin(radians(CURL_HOLD)), -Math.cos(radians(CURL_HOLD)), 0];
 /**
@@ -6119,13 +6129,12 @@ const CURL_BACK_AWAY: Vec3 = [Math.sin(radians(CURL_HOLD)), -Math.cos(radians(CU
  * difference, and it keeps the elbows at that angle from the first moment they bend.
  */
 const curlPassAt = (degrees: number): Pose3 => {
-  const pose = passAt(degrees);
-  if (degrees <= 180) return { ...pose, behind: ARMS_IN_FRONT };
+  const pose = { ...passAt(degrees), behind: degrees < CURL_ARMS_OVER ? ARMS_IN_FRONT : ARMS_BEHIND };
+  if (degrees <= 180) return pose;
   const turn = smooth(Math.min(1, (degrees - 180) / (CURL_HOLD - 180)));
   const turned = (pin: Pin & { pole: Vec3 }) => ({ ...pin, pole: mix3(pin.pole, CURL_BACK_AWAY, turn) });
   return {
     ...pose,
-    behind: ARMS_BEHIND,
     pins: { rightHand: turned(pose.pins!.rightHand as Pin & { pole: Vec3 }), leftHand: turned(pose.pins!.leftHand as Pin & { pole: Vec3 }) },
   };
 };
@@ -6180,6 +6189,9 @@ export const SHOULDER_PASS_THROUGH_CURLS_3D: Clip3D = {
   camera: { yaw: -90, pitch: 45, fit: 'upper' },
   highlight: ['rightArm', 'leftArm'],
   handBand: true,
+  // Reaching back over the back toward the camera, the tops of the arms covered the round of the
+  // shoulders, and the arms looked to come out of the neck.
+  shouldersOver: ['rightArm', 'leftArm'],
   // The band against the upper back, the first time.
   stillFrame: 2 + PASS_STEPS + 2 * CURL_STEPS,
   keyframes: [
