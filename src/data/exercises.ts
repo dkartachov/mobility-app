@@ -852,6 +852,7 @@ const ALL_EXERCISES: Exercise[] = [
     name: 'Shoulder pass-through curls',
     stimulus: 'Front of the shoulders, chest, biceps and shoulder blades',
     areas: ['shoulders'],
+    trains: ['overhead-reach'],
     position: 'standing',
     equipment: ['band'],
     instructions: [
