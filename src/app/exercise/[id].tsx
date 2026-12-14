@@ -1,6 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, Switch, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Card } from '@/components/card';
@@ -14,6 +14,9 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { EXERCISES, getExercise, getExercises, type Exercise } from '@/data/exercises';
+import { useTheme } from '@/hooks/use-theme';
+import { isDoneInSets, setExerciseInSets, useSetsPreference } from '@/lib/sets-preference';
+import { formatTimeoutLength } from '@/lib/timeout-preference';
 
 export default function ExerciseScreen() {
   // `list` is the ids of the exercises it was opened from, in order, to swipe through. Without it,
@@ -115,6 +118,7 @@ function ExercisePage({
           titleInHeader={showing}
         />
         <OverviewCard exercise={exercise} />
+        <SetsCard exercise={exercise} />
       </PageScroll>
     </>
   );
@@ -153,6 +157,40 @@ function OverviewCard({ exercise }: { exercise: Exercise }) {
   );
 }
 
+/**
+ * With the experimental sets setting on, whether routines do the exercise in sets, and what that
+ * comes to. Hidden with it off.
+ */
+function SetsCard({ exercise }: { exercise: Exercise }) {
+  const theme = useTheme();
+  const { enabled, setCount, setSeconds, exerciseSets } = useSetsPreference();
+  if (!enabled) return null;
+
+  const inSets = isDoneInSets(exercise, exerciseSets);
+  const perSide = exercise.twoSided ? ' per side' : '';
+  const description = inSets
+    ? `${setCount} sets of ${formatTimeoutLength(setSeconds)}${perSide} in routines`
+    : `One 1-minute hold${perSide} in routines`;
+
+  return (
+    <Card style={styles.sets}>
+      <IconBadge name={{ ios: 'repeat', android: 'repeat' }} />
+      <View style={styles.stimulusText}>
+        <ThemedText type="smallBold">Do in sets</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {description}
+        </ThemedText>
+      </View>
+      <Switch
+        value={inSets}
+        onValueChange={(value) => setExerciseInSets(exercise, value)}
+        trackColor={{ true: theme.tint, false: theme.backgroundSelected }}
+        accessibilityLabel={`Do ${exercise.name} in sets`}
+      />
+    </Card>
+  );
+}
+
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
@@ -170,6 +208,11 @@ const styles = StyleSheet.create({
   stimulus: {
     flexDirection: 'row',
     alignItems: 'flex-start',
+    gap: Spacing.three,
+  },
+  sets: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: Spacing.three,
   },
   stimulusText: {
