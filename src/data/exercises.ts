@@ -143,6 +143,12 @@ export type Exercise = {
   /** With sets off: always held for 1 minute in generated workouts, never 2. */
   oneMinuteOnly?: boolean;
   /**
+   * Always done as one 1-minute hold in generated workouts: with sets on, one set of 1 minute
+   * whatever number and length of sets is chosen in Settings; with sets off, 1 minute, never 2.
+   * For flows and resting poses that only need a minute. Not for two-sided exercises.
+   */
+  oneMinuteSet?: boolean;
+  /**
    * Done on each side in turn: 1 minute per side with sets off; with sets on, a set per side,
    * alternating sides when there are several sets.
    */
@@ -214,7 +220,7 @@ const ALL_EXERCISES: Exercise[] = [
     // Charlie, demonstrating. An easter egg: long-press the tile in the library.
     easterEgg: { photo: require('@/assets/images/exercises/downward-dog.jpg'), caption: 'Demonstrated by Charlie' },
     animation: DOWNWARD_FACING_DOG_3D,
-    oneMinuteOnly: true,
+    oneMinuteSet: true,
   },
   {
     id: 'the-sagittarius',
@@ -503,6 +509,7 @@ const ALL_EXERCISES: Exercise[] = [
     ],
     photo: require('@/assets/images/exercises/prayer-pose.png'),
     animation: PRAYER_POSE_3D,
+    oneMinuteSet: true,
   },
   {
     id: 'knight-stretch',
@@ -551,7 +558,7 @@ const ALL_EXERCISES: Exercise[] = [
     photo: require('@/assets/images/exercises/three-legged-downward-facing-dog.png'),
     animation: THREE_LEGGED_DOWNWARD_FACING_DOG_3D,
     active: true,
-    oneMinuteOnly: true,
+    oneMinuteSet: true,
   },
   {
     id: 'cobra-to-prayer',
@@ -649,8 +656,7 @@ const ALL_EXERCISES: Exercise[] = [
     photo: require('@/assets/images/exercises/wrist-rocks.png'),
     animation: WRIST_ROCKS_3D,
     active: true,
-    oneMinuteOnly: true,
-    singleSet: true,
+    oneMinuteSet: true,
   },
   {
     id: 'finger-tendon-glides',
@@ -699,6 +705,7 @@ const ALL_EXERCISES: Exercise[] = [
     ],
     photo: require('@/assets/images/exercises/puppy-pose.png'),
     animation: PUPPY_POSE_3D,
+    oneMinuteSet: true,
   },
   {
     id: 'floor-angels',
@@ -747,7 +754,7 @@ const ALL_EXERCISES: Exercise[] = [
     photo: require('@/assets/images/exercises/cat-cow.png'),
     animation: CAT_COW_3D,
     active: true,
-    oneMinuteOnly: true,
+    oneMinuteSet: true,
   },
   {
     id: 'frog-stretch',
@@ -795,7 +802,7 @@ const ALL_EXERCISES: Exercise[] = [
     photo: require('@/assets/images/exercises/90-to-90-rotations.png'),
     animation: NINETY_TO_NINETY_ROTATIONS_3D,
     active: true,
-    oneMinuteOnly: true,
+    oneMinuteSet: true,
   },
   {
     id: 'seated-straddle-side-bend',
@@ -1201,6 +1208,7 @@ const ALL_EXERCISES: Exercise[] = [
     ],
     photo: require('@/assets/images/exercises/belly-down-foot-splay.png'),
     animation: BELLY_DOWN_FOOT_SPLAY_3D,
+    oneMinuteSet: true,
   },
   {
     id: 'lying-windshield-wiper-hold',
@@ -1352,8 +1360,9 @@ export function getExercise(id: string | undefined) {
 
 /**
  * The exercises wind-down routines pick from, for after a workout or at the end of the day: easy passive stretches and a few
- * gentle mobility drills, none needing equipment. Deep or effortful holds (pancake, frog, bottom
- * squat, horse stance…) and anything loaded are left out, to keep it low intensity.
+ * gentle mobility drills, none needing equipment. Effortful holds (active pancake, seated straddle
+ * side bend, frog, bottom squat, horse stance…) and anything loaded are left out, to keep it low
+ * intensity. The resting pancake stays in.
  */
 export const WIND_DOWN_EXERCISE_IDS = [
   // Passive stretches
@@ -1371,12 +1380,12 @@ export const WIND_DOWN_EXERCISE_IDS = [
   'manual-flexor-forearm-stretch',
   'neck-side-stretch',
   'overhead-triceps-stretch',
+  'pancake',
   'pec-stretch-on-the-ground',
   'pigeon-stretch',
   'prayer-pose',
   'puppy-pose',
   'seated-pike-stretch',
-  'seated-straddle-side-bend',
   'sleeper-stretch',
   'standing-forward-fold',
   // Gentle mobility

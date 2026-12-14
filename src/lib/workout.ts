@@ -82,6 +82,7 @@ export function filterExercises({ positions, equipment, types }: WorkoutFilters)
  * How routines are built. With `sets` off (the default), each exercise is one hold: 1 or 2 minutes
  * (1 for `oneMinuteOnly` exercises), or 1 minute per side for two-sided ones. With `sets` on, each
  * exercise is done in `setCount` sets (1 for `singleSet` exercises) of `setSeconds` per side.
+ * Either way, `oneMinuteSet` exercises are one 1-minute hold.
  */
 export type RoutineOptions = { sets: boolean; setSeconds: number; setCount: number };
 
@@ -93,6 +94,12 @@ const TWO_MINUTE_CHANCE = 0.25;
 /** The shortest step a routine is built from: a set with sets on, a minute otherwise. */
 function stepUnit(options: RoutineOptions) {
   return options.sets ? options.setSeconds : 60;
+}
+
+/** The shortest `exerciseSteps` can come to for `exercise`: one set (per side), or one hold. */
+function shortestSeconds(exercise: Exercise, options: RoutineOptions) {
+  if (exercise.oneMinuteSet) return 60;
+  return (exercise.twoSided ? 2 : 1) * stepUnit(options);
 }
 
 /** Total length of `steps`, in seconds. */
@@ -109,6 +116,7 @@ export function exerciseSteps(
   secondsLeft: number,
   options: RoutineOptions = ONE_HOLD_OPTIONS
 ): WorkoutStep[] {
+  if (exercise.oneMinuteSet) return [{ exercise, durationSeconds: 60 }];
   if (!options.sets) {
     if (exercise.twoSided) {
       return [
@@ -172,11 +180,12 @@ function buildSeconds(
     const notPrevious = (pool: readonly Exercise[]) => (pool.length > 1 ? pool.filter((e) => e !== previous) : [...pool]);
     let candidates = notPrevious(unused);
     if (remaining < 2 * unit) {
-      // Prefer an unused one-sided exercise, then a reused one, rather than overshooting the time.
-      const oneSided = candidates.filter((e) => !e.twoSided);
-      const anyOneSided = notPrevious(library).filter((e) => !e.twoSided);
-      if (oneSided.length > 0) candidates = oneSided;
-      else if (anyOneSided.length > 0) candidates = anyOneSided;
+      // Prefer an unused exercise that fits in one step, then a reused one, rather than overshooting the time.
+      const fits = (e: Exercise) => shortestSeconds(e, options) <= unit;
+      const fitting = candidates.filter(fits);
+      const anyFitting = notPrevious(library).filter(fits);
+      if (fitting.length > 0) candidates = fitting;
+      else if (anyFitting.length > 0) candidates = anyFitting;
     }
     const exercise = pickExercise(candidates, ratings);
     unused = unused.filter((e) => e !== exercise);

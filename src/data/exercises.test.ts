@@ -97,6 +97,12 @@ describe('WIND_DOWN_EXERCISE_IDS', () => {
     for (const exercise of windDown) expect(exercise.equipment ?? []).toEqual([]);
   });
 
+  it('has the resting pancake but not the active one or the seated straddle side bend', () => {
+    expect(WIND_DOWN_EXERCISE_IDS).toContain('pancake');
+    expect(WIND_DOWN_EXERCISE_IDS).not.toContain('active-pancake');
+    expect(WIND_DOWN_EXERCISE_IDS).not.toContain('seated-straddle-side-bend');
+  });
+
   it('has enough exercises to fill the longest workout without repeats, and one-sided ones for odd minutes', () => {
     expect(windDown.length).toBeGreaterThanOrEqual(22);
     expect(windDown.filter((e) => !e.twoSided).length).toBeGreaterThanOrEqual(3);
