@@ -2,6 +2,7 @@ import { EXERCISES, getExercises, WIND_DOWN_EXERCISE_IDS, type Exercise } from '
 import type { ScoreArea } from '@/data/mobility-score';
 import { FLEXIBILITY_TESTS } from '@/data/mobility-tests';
 import type { ExerciseRatings } from '@/db/exercise-ratings';
+import { isDoneInSets, type ExerciseSets } from '@/lib/sets-preference';
 
 import type { WorkoutFilters } from './workout-filters';
 
@@ -81,25 +82,32 @@ export function filterExercises({ positions, equipment, types }: WorkoutFilters)
 /**
  * How routines are built. With `sets` off (the default), each exercise is one hold: 1 or 2 minutes
  * (1 for `oneMinuteOnly` exercises), or 1 minute per side for two-sided ones. With `sets` on, each
- * exercise is done in `setCount` sets (1 for `singleSet` exercises) of `setSeconds` per side.
- * `oneMinuteSet` exercises are one set of 1 minute then.
+ * exercise done in sets (see `isDoneInSets` and `exerciseSets`) is done in `setCount` sets of
+ * `setSeconds` per side, and the rest in one 1-minute hold per side.
  */
-export type RoutineOptions = { sets: boolean; setSeconds: number; setCount: number };
+export type RoutineOptions = { sets: boolean; setSeconds: number; setCount: number; exerciseSets?: ExerciseSets };
 
 export const ONE_HOLD_OPTIONS: RoutineOptions = { sets: false, setSeconds: 60, setCount: 2 };
 
 /** With sets off, 2-minute holds are rarer than 1-minute ones. */
 const TWO_MINUTE_CHANCE = 0.25;
 
-/** The shortest step a routine is built from: a set with sets on, a minute otherwise. */
-function stepUnit(options: RoutineOptions) {
-  return options.sets ? options.setSeconds : 60;
+/**
+ * The shortest step a routine from `library` is built from: a set when any of it is done in sets, a
+ * minute otherwise.
+ */
+function stepUnit(options: RoutineOptions, library: readonly Exercise[]) {
+  return library.some((e) => inSets(e, options)) ? options.setSeconds : 60;
 }
 
-/** The shortest `exerciseSteps` can come to for `exercise`: one set (per side), or one hold. */
+/** Whether `exercise` is done in sets in routines built with `options`. */
+function inSets(exercise: Exercise, options: RoutineOptions) {
+  return options.sets && isDoneInSets(exercise, options.exerciseSets ?? {});
+}
+
+/** The shortest `exerciseSteps` can come to for `exercise`: one set or one hold, per side. */
 function shortestSeconds(exercise: Exercise, options: RoutineOptions) {
-  if (options.sets && exercise.oneMinuteSet) return 60;
-  return (exercise.twoSided ? 2 : 1) * stepUnit(options);
+  return (exercise.twoSided ? 2 : 1) * (inSets(exercise, options) ? options.setSeconds : 60);
 }
 
 /** Total length of `steps`, in seconds. */
@@ -108,29 +116,30 @@ export function stepsSeconds(steps: readonly WorkoutStep[]) {
 }
 
 /**
- * The steps for one exercise, given `secondsLeft` in the routine. With sets on: as many of its sets
- * as fit (at least one), both sides in each set. With sets off: one hold, see `RoutineOptions`.
+ * The steps for one exercise, given `secondsLeft` in the routine. Done in sets: as many of its sets
+ * as fit (at least one), both sides in each set. Otherwise one hold, see `RoutineOptions`.
  */
 export function exerciseSteps(
   exercise: Exercise,
   secondsLeft: number,
   options: RoutineOptions = ONE_HOLD_OPTIONS
 ): WorkoutStep[] {
-  if (!options.sets) {
+  if (!inSets(exercise, options)) {
     if (exercise.twoSided) {
       return [
         { exercise, durationSeconds: 60, side: 1 },
         { exercise, durationSeconds: 60, side: 2 },
       ];
     }
-    const twoMinutes = secondsLeft >= 120 && !exercise.oneMinuteOnly && Math.random() < TWO_MINUTE_CHANCE;
+    // With sets on, an exercise not done in sets is always a minute.
+    const twoMinutes =
+      !options.sets && secondsLeft >= 120 && !exercise.oneMinuteOnly && Math.random() < TWO_MINUTE_CHANCE;
     return [{ exercise, durationSeconds: twoMinutes ? 120 : 60 }];
   }
 
-  if (exercise.oneMinuteSet) return [{ exercise, durationSeconds: 60 }];
   const sides = exercise.twoSided ? 2 : 1;
   const fit = Math.floor(secondsLeft / (options.setSeconds * sides));
-  const sets = Math.max(1, Math.min(exercise.singleSet ? 1 : options.setCount, fit));
+  const sets = Math.max(1, Math.min(options.setCount, fit));
   const steps: WorkoutStep[] = [];
   for (let set = 1; set <= sets; set++) {
     for (let side = 1; side <= sides; side++) {
@@ -168,7 +177,7 @@ function buildSeconds(
   options: RoutineOptions,
   ratings: ExerciseRatings
 ): WorkoutStep[] {
-  const unit = stepUnit(options);
+  const unit = stepUnit(options, library);
   const steps: WorkoutStep[] = [];
   let unused = [...library];
   let remaining = seconds;
@@ -179,9 +188,9 @@ function buildSeconds(
     if (unused.length === 0) unused = [...library];
     const notPrevious = (pool: readonly Exercise[]) => (pool.length > 1 ? pool.filter((e) => e !== previous) : [...pool]);
     let candidates = notPrevious(unused);
-    if (remaining < 2 * unit) {
-      // Prefer an unused exercise that fits in one step, then a reused one, rather than overshooting the time.
-      const fits = (e: Exercise) => shortestSeconds(e, options) <= unit;
+    // Prefer an unused exercise that fits in the time left, then a reused one, rather than overshooting it.
+    const fits = (e: Exercise) => shortestSeconds(e, options) <= remaining;
+    if (!candidates.every(fits)) {
       const fitting = candidates.filter(fits);
       const anyFitting = notPrevious(library).filter(fits);
       if (fitting.length > 0) candidates = fitting;
@@ -235,8 +244,8 @@ export function buildFocusWorkout(
 ): WorkoutStep[] {
   if (areas.length === 0) return buildWorkout(minutes, allExercises, options, ratings);
   const library = withoutDisliked(allExercises, ratings);
-  // Shares are worked out in whole steps (minutes, or sets with sets on), so the parts add up.
-  const unit = stepUnit(options);
+  // Shares are worked out in whole steps (minutes, or sets when exercises are done in sets), so the parts add up.
+  const unit = stepUnit(options, library);
   const roundTo = (seconds: number) => Math.round(seconds / unit) * unit;
   const ceilTo = (seconds: number) => Math.ceil(seconds / unit) * unit;
   const total = minutes * 60;

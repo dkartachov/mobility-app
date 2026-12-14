@@ -1,11 +1,13 @@
 /**
  * The experimental sets setting: whether generated routines do exercises in several sets rather
- * than one hold each, how many, and how long a set is. Off unless turned on, so turning
- * it off goes back to how routines were. This is about this phone rather than your data, so it lives
- * in the key-value store and isn't part of backups.
+ * than one hold each, how many, how long a set is, and which exercises are done in sets. Off unless
+ * turned on, so turning it off goes back to how routines were. This is about this phone rather than
+ * your data, so it lives in the key-value store and isn't part of backups.
  */
 import Storage from 'expo-sqlite/kv-store';
 import { useSyncExternalStore } from 'react';
+
+import type { Exercise } from '@/data/exercises';
 
 export const SET_SECONDS_OPTIONS = [30, 60] as const;
 export const DEFAULT_SET_SECONDS = 60;
@@ -14,14 +16,35 @@ export const SET_COUNT_OPTIONS = [2, 3] as const;
 export const DEFAULT_SET_COUNT = 2;
 
 /**
- * How routines are built: `setCount` sets of `setSeconds` per side for each exercise (one for
- * `Exercise.singleSet` ones), or with `enabled` off, one hold each.
+ * Exercises done in sets, or not, other than by default (see `Exercise.setsOffByDefault`), by id.
+ * Chosen on each exercise's page in the library.
  */
-export type SetsPreference = { enabled: boolean; setSeconds: number; setCount: number };
+export type ExerciseSets = Readonly<Record<string, boolean>>;
+
+/**
+ * How routines are built: `setCount` sets of `setSeconds` per side for each exercise done in sets
+ * (see `isDoneInSets`), and one 1-minute hold per side for the rest; or with `enabled` off, one hold each.
+ */
+export type SetsPreference = { enabled: boolean; setSeconds: number; setCount: number; exerciseSets: ExerciseSets };
 
 const ENABLED_KEY = 'experimental.sets';
 const SECONDS_KEY = 'experimental.setSeconds';
 const COUNT_KEY = 'experimental.setCount';
+const EXERCISE_SETS_KEY = 'experimental.exerciseSets';
+
+/** Whether `exercise` is done in sets with the sets setting on: as chosen in `exerciseSets`, or by default. */
+export function isDoneInSets(exercise: Exercise, exerciseSets: ExerciseSets) {
+  return exerciseSets[exercise.id] ?? !exercise.setsOffByDefault;
+}
+
+function readExerciseSets(): ExerciseSets {
+  try {
+    const stored = JSON.parse(Storage.getItemSync(EXERCISE_SETS_KEY) ?? '{}');
+    return Object.fromEntries(Object.entries(stored).filter(([, inSets]) => typeof inSets === 'boolean')) as ExerciseSets;
+  } catch {
+    return {};
+  }
+}
 
 function read(): SetsPreference {
   const seconds = Number(Storage.getItemSync(SECONDS_KEY));
@@ -30,6 +53,7 @@ function read(): SetsPreference {
     enabled: Storage.getItemSync(ENABLED_KEY) === 'true',
     setSeconds: SET_SECONDS_OPTIONS.find((option) => option === seconds) ?? DEFAULT_SET_SECONDS,
     setCount: SET_COUNT_OPTIONS.find((option) => option === count) ?? DEFAULT_SET_COUNT,
+    exerciseSets: readExerciseSets(),
   };
 }
 
@@ -63,6 +87,17 @@ export function setSetSeconds(setSeconds: number) {
 export function setSetCount(setCount: number) {
   Storage.setItemSync(COUNT_KEY, String(setCount));
   update({ ...current, setCount });
+}
+
+/**
+ * Chooses whether `exercise` is done in sets. Choosing its default forgets the choice, so it follows
+ * the default if that changes.
+ */
+export function setExerciseInSets(exercise: Exercise, inSets: boolean) {
+  const { [exercise.id]: _, ...exerciseSets } = current.exerciseSets;
+  const next: ExerciseSets = inSets === !exercise.setsOffByDefault ? exerciseSets : { ...exerciseSets, [exercise.id]: inSets };
+  Storage.setItemSync(EXERCISE_SETS_KEY, JSON.stringify(next));
+  update({ ...current, exerciseSets: next });
 }
 
 export function useSetsPreference() {

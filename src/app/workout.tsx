@@ -97,8 +97,8 @@ export default function WorkoutScreen() {
         return {};
       });
       if (cancelled) return;
-      const { enabled, setSeconds, setCount } = getSetsPreference();
-      const options = { sets: enabled, setSeconds, setCount };
+      const { enabled, setSeconds, setCount, exerciseSets } = getSetsPreference();
+      const options = { sets: enabled, setSeconds, setCount, exerciseSets };
       const built =
         routine === 'focus'
           ? buildFocusWorkout(totalMinutes, parseAreas(params.areas), parseTests(params.tests), undefined, options, ratings)

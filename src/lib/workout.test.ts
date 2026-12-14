@@ -9,7 +9,7 @@ import {
 } from '@/data/exercises';
 import type { ScoreArea } from '@/data/mobility-score';
 import { FLEXIBILITY_TESTS } from '@/data/mobility-tests';
-import { SET_COUNT_OPTIONS, SET_SECONDS_OPTIONS } from '@/lib/sets-preference';
+import { isDoneInSets, SET_COUNT_OPTIONS, SET_SECONDS_OPTIONS } from '@/lib/sets-preference';
 
 import {
   buildFocusWorkout,
@@ -39,7 +39,13 @@ const byId = (id: string) => EXERCISES.find((exercise) => exercise.id === id)!;
 const SETS_OPTIONS: RoutineOptions = { sets: true, setSeconds: 60, setCount: 2 };
 const THREE_SETS: RoutineOptions = { ...SETS_OPTIONS, setCount: 3 };
 
-/** Every way a routine can be built: sets off, and sets on with each number and length of sets. */
+/** Every exercise done in sets, or none, whatever their defaults. */
+const allInSets = (inSets: boolean) => Object.fromEntries(EXERCISES.map((e) => [e.id, inSets]));
+
+/**
+ * Every way a routine can be built: sets off, and sets on with each number and length of sets, with
+ * the default exercises in sets, and with all of them or none.
+ */
 const MODES: [string, RoutineOptions][] = [
   ['sets off', ONE_HOLD_OPTIONS],
   ...SET_COUNT_OPTIONS.flatMap((setCount) =>
@@ -48,11 +54,13 @@ const MODES: [string, RoutineOptions][] = [
       { sets: true, setSeconds, setCount },
     ])
   ),
+  ['2 × 30 s sets, every exercise in sets', { sets: true, setSeconds: 30, setCount: 2, exerciseSets: allInSets(true) }],
+  ['3 × 30 s sets, no exercise in sets', { sets: true, setSeconds: 30, setCount: 3, exerciseSets: allInSets(false) }],
 ];
 
 /** Every set length divides a minute, so routines come to exactly their length. */
 function expectFills(steps: WorkoutStep[], minutes: number, options: RoutineOptions) {
-  expect(60 % (options.sets ? options.setSeconds : 60)).toBe(0);
+  expect(60 % options.setSeconds).toBe(0);
   expect(stepsSeconds(steps)).toBe(minutes * 60);
 }
 
@@ -139,22 +147,22 @@ describe('buildWorkout with sets off', () => {
 describe('buildWorkout with sets on', () => {
   const RUNS = 200;
 
-  it.each(SET_SECONDS_OPTIONS)('holds every set for %i seconds, and one-minute-set exercises for a minute', (setSeconds) => {
+  it.each(SET_SECONDS_OPTIONS)('holds every set for %i seconds, and exercises not in sets for a minute', (setSeconds) => {
     for (let i = 0; i < RUNS; i++) {
       for (const step of buildWorkout(22, EXERCISES, { ...SETS_OPTIONS, setSeconds })) {
-        expect(step.durationSeconds).toBe(step.exercise.oneMinuteSet ? 60 : setSeconds);
+        expect(step.durationSeconds).toBe(step.exercise.setsOffByDefault ? 60 : setSeconds);
       }
     }
   });
 
   it.each(SET_COUNT_OPTIONS)(
-    "does all of an exercise's sets back to back, %i at most, and 1 for single-set exercises",
+    "does all of an exercise's sets back to back, %i at most, and 1 for exercises not in sets",
     (setCount) => {
       for (let i = 0; i < RUNS; i++) {
         const steps = buildWorkout(22, EXERCISES, { ...SETS_OPTIONS, setCount });
         steps.forEach((step, index) => {
           const sets = step.sets ?? 1;
-          expect(sets).toBeLessThanOrEqual(step.exercise.singleSet || step.exercise.oneMinuteSet ? 1 : setCount);
+          expect(sets).toBeLessThanOrEqual(step.exercise.setsOffByDefault ? 1 : setCount);
           if (!continuesExercise(step)) {
             const group = steps.slice(index, index + sets * (step.exercise.twoSided ? 2 : 1));
             expect(group.every((s) => s.exercise === step.exercise && (s.sets ?? 1) === sets)).toBe(true);
@@ -229,14 +237,11 @@ describe('exerciseSteps with sets on', () => {
     ]);
   });
 
-  it('keeps single-set exercises at one set', () => {
-    expect(exerciseSteps(byId('neck-side-stretch'), 22 * 60, THREE_SETS)).toHaveLength(2);
-    expect(exerciseSteps(byId('kneeling-wrist-stretch'), 22 * 60, THREE_SETS)).toHaveLength(1);
-  });
 });
 
-describe('one-minute-set exercises', () => {
-  const ONE_MINUTE_SET_IDS = [
+describe('exercises not done in sets', () => {
+  /** The exercises asked to be one 1-minute hold with sets on. */
+  const ONE_MINUTE_IDS = [
     'cat-cow',
     'downward-facing-dog',
     'three-legged-downward-facing-dog',
@@ -247,15 +252,34 @@ describe('one-minute-set exercises', () => {
     'puppy-pose',
   ];
 
-  it('are the ones that only need a minute, and none are two-sided', () => {
-    expect(EXERCISES.filter((e) => e.oneMinuteSet).map((e) => e.id).sort()).toEqual([...ONE_MINUTE_SET_IDS].sort());
-    for (const exercise of EXERCISES.filter((e) => e.oneMinuteSet)) expect(exercise.twoSided).toBeFalsy();
+  it('include the one-minute flows and resting poses by default', () => {
+    for (const id of ONE_MINUTE_IDS) expect(isDoneInSets(byId(id), {})).toBe(false);
+    expect(isDoneInSets(byId('pancake'), {})).toBe(true);
   });
 
-  it.each(MODES.filter(([, options]) => options.sets))('are always one set of 1 minute, with %s', (_, options) => {
-    for (const id of ONE_MINUTE_SET_IDS) {
-      expect(exerciseSteps(byId(id), 22 * 60, options)).toEqual([{ exercise: byId(id), durationSeconds: 60 }]);
+  it.each(MODES.filter(([, options]) => options.sets && !options.exerciseSets))(
+    'are one 1-minute hold by default, with %s',
+    (_, options) => {
+      for (const id of ONE_MINUTE_IDS) {
+        expect(exerciseSteps(byId(id), 22 * 60, options)).toEqual([{ exercise: byId(id), durationSeconds: 60 }]);
+      }
     }
+  );
+
+  it('do a two-sided exercise for 1 minute per side, whatever the set length', () => {
+    expect(exerciseSteps(byId('neck-side-stretch'), 22 * 60, { ...THREE_SETS, setSeconds: 30 })).toEqual([
+      { exercise: byId('neck-side-stretch'), durationSeconds: 60, side: 1 },
+      { exercise: byId('neck-side-stretch'), durationSeconds: 60, side: 2 },
+    ]);
+  });
+
+  it('follow the choice made for each exercise over its default', () => {
+    const options: RoutineOptions = { ...SETS_OPTIONS, exerciseSets: { 'cat-cow': true, pancake: false } };
+    expect(exerciseSteps(byId('cat-cow'), 22 * 60, options)).toEqual([
+      { exercise: byId('cat-cow'), durationSeconds: 60, set: 1, sets: 2 },
+      { exercise: byId('cat-cow'), durationSeconds: 60, set: 2, sets: 2 },
+    ]);
+    expect(exerciseSteps(byId('pancake'), 22 * 60, options)).toEqual([{ exercise: byId('pancake'), durationSeconds: 60 }]);
   });
 
   it('are held as usual with sets off', () => {
@@ -263,6 +287,7 @@ describe('one-minute-set exercises', () => {
       new Set(Array.from({ length: 200 }, () => exerciseSteps(byId(id), 22 * 60).map((step) => step.durationSeconds).join()));
     expect(durations('cat-cow')).toEqual(new Set(['60']));
     expect(durations('puppy-pose')).toEqual(new Set(['60', '120']));
+    expect(durations('neck-side-stretch')).toEqual(new Set(['60,60']));
   });
 });
 
@@ -471,7 +496,8 @@ describe.each(MODES)('buildWindDownWorkout with %s', (_, options) => {
 
   it('does exercises in sets only with sets on, like the other routines', () => {
     const withSets = Array.from({ length: 20 }, () => buildWindDownWorkout(15, options)).flat().filter((step) => step.set);
-    if (options.sets) expect(withSets.length).toBeGreaterThan(0);
+    const anyInSets = options.sets && WIND_DOWN_EXERCISES.some((e) => isDoneInSets(e, options.exerciseSets ?? {}));
+    if (anyInSets) expect(withSets.length).toBeGreaterThan(0);
     else expect(withSets).toEqual([]);
   });
 });
