@@ -82,7 +82,7 @@ export function filterExercises({ positions, equipment, types }: WorkoutFilters)
  * How routines are built. With `sets` off (the default), each exercise is one hold: 1 or 2 minutes
  * (1 for `oneMinuteOnly` exercises), or 1 minute per side for two-sided ones. With `sets` on, each
  * exercise is done in `setCount` sets (1 for `singleSet` exercises) of `setSeconds` per side.
- * Either way, `oneMinuteSet` exercises are one 1-minute hold.
+ * `oneMinuteSet` exercises are one set of 1 minute then.
  */
 export type RoutineOptions = { sets: boolean; setSeconds: number; setCount: number };
 
@@ -98,7 +98,7 @@ function stepUnit(options: RoutineOptions) {
 
 /** The shortest `exerciseSteps` can come to for `exercise`: one set (per side), or one hold. */
 function shortestSeconds(exercise: Exercise, options: RoutineOptions) {
-  if (exercise.oneMinuteSet) return 60;
+  if (options.sets && exercise.oneMinuteSet) return 60;
   return (exercise.twoSided ? 2 : 1) * stepUnit(options);
 }
 
@@ -116,7 +116,6 @@ export function exerciseSteps(
   secondsLeft: number,
   options: RoutineOptions = ONE_HOLD_OPTIONS
 ): WorkoutStep[] {
-  if (exercise.oneMinuteSet) return [{ exercise, durationSeconds: 60 }];
   if (!options.sets) {
     if (exercise.twoSided) {
       return [
@@ -128,6 +127,7 @@ export function exerciseSteps(
     return [{ exercise, durationSeconds: twoMinutes ? 120 : 60 }];
   }
 
+  if (exercise.oneMinuteSet) return [{ exercise, durationSeconds: 60 }];
   const sides = exercise.twoSided ? 2 : 1;
   const fit = Math.floor(secondsLeft / (options.setSeconds * sides));
   const sets = Math.max(1, Math.min(exercise.singleSet ? 1 : options.setCount, fit));
