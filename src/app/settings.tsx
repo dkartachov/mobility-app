@@ -267,6 +267,11 @@ export default function SettingsScreen() {
                 </View>
               </View>
             )}
+            {setsPreference.enabled && (
+              <ThemedText type="small" themeColor="textSecondary">
+                Choose whether each exercise is done in sets from its page in the Library.
+              </ThemedText>
+            )}
           </Card>
         </View>
 
