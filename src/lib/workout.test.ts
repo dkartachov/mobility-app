@@ -122,7 +122,9 @@ describe('buildWorkout with sets off', () => {
       for (const step of buildWorkout(22)) {
         expect([60, 120]).toContain(step.durationSeconds);
         if (step.durationSeconds === 120) twoMinutes++;
-        if (step.exercise.oneMinuteOnly || step.exercise.twoSided) expect(step.durationSeconds).toBe(60);
+        if (step.exercise.oneMinuteOnly || step.exercise.oneMinuteSet || step.exercise.twoSided) {
+          expect(step.durationSeconds).toBe(60);
+        }
       }
     }
     expect(twoMinutes).toBeGreaterThan(0);
@@ -139,10 +141,10 @@ describe('buildWorkout with sets off', () => {
 describe('buildWorkout with sets on', () => {
   const RUNS = 200;
 
-  it.each(SET_SECONDS_OPTIONS)('holds every set for %i seconds', (setSeconds) => {
+  it.each(SET_SECONDS_OPTIONS)('holds every set for %i seconds, and one-minute-set exercises for a minute', (setSeconds) => {
     for (let i = 0; i < RUNS; i++) {
       for (const step of buildWorkout(22, EXERCISES, { ...SETS_OPTIONS, setSeconds })) {
-        expect(step.durationSeconds).toBe(setSeconds);
+        expect(step.durationSeconds).toBe(step.exercise.oneMinuteSet ? 60 : setSeconds);
       }
     }
   });
@@ -154,7 +156,7 @@ describe('buildWorkout with sets on', () => {
         const steps = buildWorkout(22, EXERCISES, { ...SETS_OPTIONS, setCount });
         steps.forEach((step, index) => {
           const sets = step.sets ?? 1;
-          expect(sets).toBeLessThanOrEqual(step.exercise.singleSet ? 1 : setCount);
+          expect(sets).toBeLessThanOrEqual(step.exercise.singleSet || step.exercise.oneMinuteSet ? 1 : setCount);
           if (!continuesExercise(step)) {
             const group = steps.slice(index, index + sets * (step.exercise.twoSided ? 2 : 1));
             expect(group.every((s) => s.exercise === step.exercise && (s.sets ?? 1) === sets)).toBe(true);
@@ -231,7 +233,33 @@ describe('exerciseSteps with sets on', () => {
 
   it('keeps single-set exercises at one set', () => {
     expect(exerciseSteps(byId('neck-side-stretch'), 22 * 60, THREE_SETS)).toHaveLength(2);
-    expect(exerciseSteps(byId('wrist-rocks'), 22 * 60, THREE_SETS)).toHaveLength(1);
+    expect(exerciseSteps(byId('kneeling-wrist-stretch'), 22 * 60, THREE_SETS)).toHaveLength(1);
+  });
+});
+
+describe('one-minute-set exercises', () => {
+  const ONE_MINUTE_SET_IDS = [
+    'cat-cow',
+    'downward-facing-dog',
+    'three-legged-downward-facing-dog',
+    'wrist-rocks',
+    '90-to-90-rotations',
+    'belly-down-foot-splay',
+    'prayer-pose',
+    'puppy-pose',
+  ];
+
+  it('are the ones that only need a minute, and none are two-sided', () => {
+    expect(EXERCISES.filter((e) => e.oneMinuteSet).map((e) => e.id).sort()).toEqual([...ONE_MINUTE_SET_IDS].sort());
+    for (const exercise of EXERCISES.filter((e) => e.oneMinuteSet)) expect(exercise.twoSided).toBeFalsy();
+  });
+
+  it.each(MODES)('are always one 1-minute hold, with %s', (_, options) => {
+    for (const id of ONE_MINUTE_SET_IDS) {
+      for (let i = 0; i < 50; i++) {
+        expect(exerciseSteps(byId(id), 22 * 60, options)).toEqual([{ exercise: byId(id), durationSeconds: 60 }]);
+      }
+    }
   });
 });
 
