@@ -122,9 +122,7 @@ describe('buildWorkout with sets off', () => {
       for (const step of buildWorkout(22)) {
         expect([60, 120]).toContain(step.durationSeconds);
         if (step.durationSeconds === 120) twoMinutes++;
-        if (step.exercise.oneMinuteOnly || step.exercise.oneMinuteSet || step.exercise.twoSided) {
-          expect(step.durationSeconds).toBe(60);
-        }
+        if (step.exercise.oneMinuteOnly || step.exercise.twoSided) expect(step.durationSeconds).toBe(60);
       }
     }
     expect(twoMinutes).toBeGreaterThan(0);
@@ -254,12 +252,17 @@ describe('one-minute-set exercises', () => {
     for (const exercise of EXERCISES.filter((e) => e.oneMinuteSet)) expect(exercise.twoSided).toBeFalsy();
   });
 
-  it.each(MODES)('are always one 1-minute hold, with %s', (_, options) => {
+  it.each(MODES.filter(([, options]) => options.sets))('are always one set of 1 minute, with %s', (_, options) => {
     for (const id of ONE_MINUTE_SET_IDS) {
-      for (let i = 0; i < 50; i++) {
-        expect(exerciseSteps(byId(id), 22 * 60, options)).toEqual([{ exercise: byId(id), durationSeconds: 60 }]);
-      }
+      expect(exerciseSteps(byId(id), 22 * 60, options)).toEqual([{ exercise: byId(id), durationSeconds: 60 }]);
     }
+  });
+
+  it('are held as usual with sets off', () => {
+    const durations = (id: string) =>
+      new Set(Array.from({ length: 200 }, () => exerciseSteps(byId(id), 22 * 60).map((step) => step.durationSeconds).join()));
+    expect(durations('cat-cow')).toEqual(new Set(['60']));
+    expect(durations('puppy-pose')).toEqual(new Set(['60', '120']));
   });
 });
 

@@ -143,9 +143,9 @@ export type Exercise = {
   /** With sets off: always held for 1 minute in generated workouts, never 2. */
   oneMinuteOnly?: boolean;
   /**
-   * Always done as one 1-minute hold in generated workouts: with sets on, one set of 1 minute
-   * whatever number and length of sets is chosen in Settings; with sets off, 1 minute, never 2.
-   * For flows and resting poses that only need a minute. Not for two-sided exercises.
+   * With the experimental sets setting on, done in one set of 1 minute, whatever number and length
+   * of sets is chosen in Settings: flows and resting poses that only need a minute. Not for
+   * two-sided exercises. Sets off doesn't look at it (see `oneMinuteOnly`).
    */
   oneMinuteSet?: boolean;
   /**
@@ -220,6 +220,7 @@ const ALL_EXERCISES: Exercise[] = [
     // Charlie, demonstrating. An easter egg: long-press the tile in the library.
     easterEgg: { photo: require('@/assets/images/exercises/downward-dog.jpg'), caption: 'Demonstrated by Charlie' },
     animation: DOWNWARD_FACING_DOG_3D,
+    oneMinuteOnly: true,
     oneMinuteSet: true,
   },
   {
@@ -558,6 +559,7 @@ const ALL_EXERCISES: Exercise[] = [
     photo: require('@/assets/images/exercises/three-legged-downward-facing-dog.png'),
     animation: THREE_LEGGED_DOWNWARD_FACING_DOG_3D,
     active: true,
+    oneMinuteOnly: true,
     oneMinuteSet: true,
   },
   {
@@ -656,6 +658,7 @@ const ALL_EXERCISES: Exercise[] = [
     photo: require('@/assets/images/exercises/wrist-rocks.png'),
     animation: WRIST_ROCKS_3D,
     active: true,
+    oneMinuteOnly: true,
     oneMinuteSet: true,
   },
   {
@@ -754,6 +757,7 @@ const ALL_EXERCISES: Exercise[] = [
     photo: require('@/assets/images/exercises/cat-cow.png'),
     animation: CAT_COW_3D,
     active: true,
+    oneMinuteOnly: true,
     oneMinuteSet: true,
   },
   {
@@ -802,6 +806,7 @@ const ALL_EXERCISES: Exercise[] = [
     photo: require('@/assets/images/exercises/90-to-90-rotations.png'),
     animation: NINETY_TO_NINETY_ROTATIONS_3D,
     active: true,
+    oneMinuteOnly: true,
     oneMinuteSet: true,
   },
   {
