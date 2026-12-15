@@ -6,7 +6,6 @@ import { Dimensions, Text } from 'react-native';
 import ExerciseScreen from '@/app/exercise/[id]';
 import { EXERCISES } from '@/data/exercises';
 import { getExerciseRatings, setExerciseRating } from '@/db/exercise-ratings';
-import { getSetsPreference, setExerciseInSets, setSetSeconds, setSetsEnabled } from '@/lib/sets-preference';
 import { createScreenTestDb } from '@/test-utils/sqlite';
 
 // The figure runs its own animation loop; here it only needs to say whether it's playing.
@@ -112,47 +111,6 @@ describe('exercise screen', () => {
       await fireEvent.press(dislike());
 
       await waitFor(async () => expect(await getExerciseRatings(mockDb.db)).toEqual({ 'puppy-pose': 'dislike' }));
-    });
-  });
-
-  describe('sets', () => {
-    afterEach(() => {
-      setSetsEnabled(false);
-      setSetSeconds(60);
-      for (const exercise of EXERCISES) setExerciseInSets(exercise, !exercise.setsOffByDefault);
-    });
-
-    const toggle = () => screen.getByRole('switch', { name: 'Do Cat cow in sets' });
-
-    it("doesn't show the sets switch with the sets setting off", async () => {
-      await open({ id: 'cat-cow', list: 'cat-cow' });
-      await screen.findByRole('header', { name: 'Cat cow' });
-
-      expect(screen.queryByText('Do in sets')).toBeNull();
-    });
-
-    it('turns sets on for an exercise that is off by default, and back off', async () => {
-      setSetsEnabled(true);
-      await open({ id: 'cat-cow', list: 'cat-cow' });
-      expect(await screen.findByText('One 1-minute hold in routines')).toBeTruthy();
-      expect(toggle()).toHaveProp('value', false);
-
-      await act(() => fireEvent(toggle(), 'valueChange', true));
-      expect(toggle()).toHaveProp('value', true);
-      expect(screen.getByText('2 sets of 1 min in routines')).toBeTruthy();
-      expect(getSetsPreference().exerciseSets).toEqual({ 'cat-cow': true });
-
-      await act(() => fireEvent(toggle(), 'valueChange', false));
-      expect(toggle()).toHaveProp('value', false);
-      expect(getSetsPreference().exerciseSets).toEqual({});
-    });
-
-    it('describes the sets per side for two-sided exercises', async () => {
-      setSetsEnabled(true);
-      setSetSeconds(30);
-      await open({ id: 'pigeon-stretch', list: 'pigeon-stretch' });
-
-      expect(await screen.findByText('2 sets of 30 s per side in routines')).toBeTruthy();
     });
   });
 });

@@ -17,7 +17,7 @@ export const DEFAULT_SET_COUNT = 2;
 
 /**
  * Exercises done in sets, or not, other than by default (see `Exercise.setsOffByDefault`), by id.
- * Chosen on each exercise's page in the library.
+ * Chosen in Settings, on the exercises in sets screen.
  */
 export type ExerciseSets = Readonly<Record<string, boolean>>;
 
@@ -98,6 +98,12 @@ export function setExerciseInSets(exercise: Exercise, inSets: boolean) {
   const next: ExerciseSets = inSets === !exercise.setsOffByDefault ? exerciseSets : { ...exerciseSets, [exercise.id]: inSets };
   Storage.setItemSync(EXERCISE_SETS_KEY, JSON.stringify(next));
   update({ ...current, exerciseSets: next });
+}
+
+/** Puts every exercise back to its default, forgetting the choices made. */
+export function resetExerciseSets() {
+  Storage.setItemSync(EXERCISE_SETS_KEY, JSON.stringify({}));
+  update({ ...current, exerciseSets: {} });
 }
 
 export function useSetsPreference() {
