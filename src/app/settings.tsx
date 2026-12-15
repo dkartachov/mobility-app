@@ -17,6 +17,7 @@ import { ScrollView } from '@/components/scroll-view';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
+import { EXERCISES } from '@/data/exercises';
 import { RETEST_INTERVAL_DAYS } from '@/db/mobility-tests';
 import { useTheme } from '@/hooks/use-theme';
 import { isBackupConfigured, useBackupState } from '@/lib/backup';
@@ -24,6 +25,7 @@ import { useCanSendFeedback } from '@/lib/feedback';
 import { resetInstructions } from '@/lib/instructions';
 import { requestNotificationPermission } from '@/lib/reminders';
 import {
+  isDoneInSets,
   SET_COUNT_OPTIONS,
   SET_SECONDS_OPTIONS,
   setSetCount,
@@ -53,6 +55,7 @@ export default function SettingsScreen() {
   const testRemindersEnabled = useTestRemindersEnabled();
   const soundEffectsEnabled = useSoundEffectsEnabled();
   const setsPreference = useSetsPreference();
+  const exercisesInSets = EXERCISES.filter((exercise) => isDoneInSets(exercise, setsPreference.exerciseSets)).length;
   const theme = useTheme();
   const { offline } = useBackupState();
   const canSendFeedback = useCanSendFeedback();
@@ -268,9 +271,12 @@ export default function SettingsScreen() {
               </View>
             )}
             {setsPreference.enabled && (
-              <ThemedText type="small" themeColor="textSecondary">
-                Choose whether each exercise is done in sets from its page in the Library.
-              </ThemedText>
+              <View style={styles.subsetting}>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {`${exercisesInSets} of ${EXERCISES.length} exercises are done in sets, the rest as one 1-minute hold`}
+                </ThemedText>
+                <Button title="Choose exercises" variant="secondary" onPress={() => router.push('/exercise-sets')} />
+              </View>
             )}
           </Card>
         </View>
