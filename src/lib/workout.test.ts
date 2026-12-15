@@ -252,8 +252,11 @@ describe('exercises not done in sets', () => {
     'puppy-pose',
   ];
 
+  /** Flows of the same kind, also off by default. */
+  const FLOW_IDS = ['downward-facing-dog-to-cobra', 'cobra-to-prayer', 'scap-mobilization', 'elephant-walk', 'squat-to-stand'];
+
   it('include the one-minute flows and resting poses by default', () => {
-    for (const id of ONE_MINUTE_IDS) expect(isDoneInSets(byId(id), {})).toBe(false);
+    for (const id of [...ONE_MINUTE_IDS, ...FLOW_IDS]) expect(isDoneInSets(byId(id), {})).toBe(false);
     expect(isDoneInSets(byId('pancake'), {})).toBe(true);
   });
 
