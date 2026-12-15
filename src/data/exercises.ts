@@ -426,6 +426,7 @@ const ALL_EXERCISES: Exercise[] = [
     animation: DOWNWARD_FACING_DOG_TO_COBRA_3D,
     active: true,
     oneMinuteOnly: true,
+    setsOffByDefault: true,
   },
   {
     id: 'squat-to-stand',
@@ -443,6 +444,7 @@ const ALL_EXERCISES: Exercise[] = [
     animation: SQUAT_TO_STAND_3D,
     active: true,
     oneMinuteOnly: true,
+    setsOffByDefault: true,
   },
   {
     id: 'bottom-squat-rotation',
@@ -574,6 +576,7 @@ const ALL_EXERCISES: Exercise[] = [
     animation: COBRA_TO_PRAYER_3D,
     active: true,
     oneMinuteOnly: true,
+    setsOffByDefault: true,
   },
   {
     id: 'scap-mobilization',
@@ -590,6 +593,7 @@ const ALL_EXERCISES: Exercise[] = [
     animation: SCAP_MOBILIZATION_3D,
     active: true,
     oneMinuteOnly: true,
+    setsOffByDefault: true,
   },
   {
     id: 'ankle-mobilization',
@@ -1132,6 +1136,7 @@ const ALL_EXERCISES: Exercise[] = [
     animation: ELEPHANT_WALK_3D,
     active: true,
     oneMinuteOnly: true,
+    setsOffByDefault: true,
   },
   {
     id: 'seated-pike-stretch',
