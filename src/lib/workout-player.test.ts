@@ -1,7 +1,7 @@
 import { EXERCISES } from '@/data/exercises';
 
 import type { WorkoutStep } from './workout';
-import { createPlayerReducer, TICK_LEAD_MS, type PlayerState } from './workout-player';
+import { COUNTDOWN_SOUND_AT_MS, createPlayerReducer, type PlayerState } from './workout-player';
 
 const BUFFER_MS = 10_000;
 const steps: WorkoutStep[] = [
@@ -80,28 +80,36 @@ describe('get-ready countdown cues', () => {
 
   /** Runs the timer in steps of `deltaMs` for `forMs`, collecting each new cue and when it came. */
   function run(from: PlayerState, forMs: number, deltaMs = 250, run = reducer) {
-    const cues: { atMs: number; type: string }[] = [];
+    const cues: { atMs: number; type: string; fromMs?: number }[] = [];
     let state = from;
     for (let elapsed = deltaMs; elapsed <= forMs; elapsed += deltaMs) {
       const next = run(state, { type: 'tick', deltaMs });
-      if (next.cue && next.cue !== state.cue) cues.push({ atMs: elapsed, type: next.cue.type });
+      if (next.cue && next.cue !== state.cue) cues.push({ atMs: elapsed, ...next.cue });
       state = next;
     }
     return cues;
   }
 
-  it('ticks as the timer turns to 3, 2 and 1, and starts the hold quietly', () => {
-    // Each tick is cued early by the silence its sound starts with, so it's heard on the second.
+  it('starts the countdown sound once, so its ticks land on 3, 2 and 1, and starts the hold quietly', () => {
     expect(run(resting, BUFFER_MS, 50)).toEqual([
-      { atMs: 7000 - TICK_LEAD_MS, type: 'countdownTick' },
-      { atMs: 8000 - TICK_LEAD_MS, type: 'countdownTick' },
-      { atMs: 9000 - TICK_LEAD_MS, type: 'countdownTick' },
+      { atMs: BUFFER_MS - COUNTDOWN_SOUND_AT_MS, type: 'countdown', fromMs: 0 },
     ]);
   });
 
-  it('ticks once per second even when the timer ticks unevenly', () => {
-    const cues = run(resting, BUFFER_MS, 400).map((cue) => cue.type);
-    expect(cues).toEqual(['countdownTick', 'countdownTick', 'countdownTick']);
+  it('starts the sound as far in as a late timer tick leaves the countdown, keeping the ticks on time', () => {
+    // 10 000 → 6 900 → 2 900: the timer only noticed 300 ms after the sound was due.
+    const late = reducer(reducer(resting, { type: 'tick', deltaMs: 3100 }), { type: 'tick', deltaMs: 4000 });
+    expect(late.cue).toEqual({ type: 'countdown', fromMs: COUNTDOWN_SOUND_AT_MS - 2900 });
+  });
+
+  it('picks the sound up where the countdown is when resumed within it', () => {
+    const paused = { ...resting, remainingMs: 2500, paused: true };
+    expect(reducer(paused, { type: 'resume' }).cue).toEqual({ type: 'countdown', fromMs: COUNTDOWN_SOUND_AT_MS - 2500 });
+  });
+
+  it('stays quiet when resumed before the countdown sound or during a hold', () => {
+    expect(reducer({ ...resting, remainingMs: 5000, paused: true }, { type: 'resume' }).cue).toBeUndefined();
+    expect(reducer({ ...holding, remainingMs: 2500, paused: true }, { type: 'resume' }).cue).toBeUndefined();
   });
 
   it('stays quiet through a paused countdown', () => {
@@ -109,9 +117,10 @@ describe('get-ready countdown cues', () => {
     expect(reducer(paused, { type: 'tick', deltaMs: 1000 })).toBe(paused);
   });
 
-  it("doesn't tick until a timeout is over", () => {
+  it("doesn't start the sound until a timeout is over", () => {
     const onTimeout = { ...resting, remainingMs: 3500, timeoutMs: 30_000 };
     expect(reducer(onTimeout, { type: 'tick', deltaMs: 1000 }).cue).toBeUndefined();
+    expect(reducer({ ...onTimeout, paused: true }, { type: 'resume' }).cue).toBeUndefined();
   });
 
   it("doesn't tick during a hold's last seconds", () => {
@@ -124,8 +133,10 @@ describe('get-ready countdown cues', () => {
       { exercise: twoSided, durationSeconds: 30, side: 1 },
       { exercise: twoSided, durationSeconds: 30, side: 2 },
     ];
+    const sidedReducer = createPlayerReducer(sided, BUFFER_MS, 3000);
     const switching: PlayerState = { index: 1, phase: 'buffer', remainingMs: 3000, paused: false, countdown: 0 };
-    expect(run(switching, 3000, 250, createPlayerReducer(sided, BUFFER_MS, 3000))).toEqual([]);
+    expect(run(switching, 3000, 250, sidedReducer)).toEqual([]);
+    expect(sidedReducer({ ...switching, remainingMs: 2000, paused: true }, { type: 'resume' }).cue).toBeUndefined();
   });
 });
 

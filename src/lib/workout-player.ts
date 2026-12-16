@@ -1,4 +1,4 @@
-import type { WorkoutCue } from '@/hooks/use-workout-cues';
+import type { Cue, WorkoutCue } from '@/hooks/use-workout-cues';
 
 import { continuesExercise, restsBeforeSet, type WorkoutStep } from './workout';
 
@@ -15,7 +15,7 @@ export type PlayerState = {
   /** Time left in a timeout, if one is running. The exercise timer waits at its start until it ends. */
   timeoutMs?: number;
   /** The latest sound cue. Only set by the timer itself, so skipping around stays quiet. */
-  cue?: { type: WorkoutCue };
+  cue?: Cue;
 };
 
 export type PlayerAction =
@@ -35,12 +35,18 @@ const WARNING_MS = 10_000;
 const COUNTDOWN_MS = 3000;
 
 /**
- * How far ahead of each second its tick is cued. The tick sound starts with this much silence:
- * after a few quiet seconds the phone's audio output goes to sleep, and waking it cuts off the
- * start of the next sound, which would otherwise be all of the first tick. Cueing it early keeps
- * the tick itself on the second.
+ * The silence the countdown sound starts with, before its first tick. After a few quiet seconds
+ * the phone's audio output goes to sleep, and waking it cuts off the start of the next sound, which
+ * would otherwise be all of the first tick.
  */
-export const TICK_LEAD_MS = 200;
+const COUNTDOWN_LEAD_MS = 200;
+
+/**
+ * Time left when the countdown sound starts, so its ticks land on 3, 2 and 1. All three are in the
+ * one sound, a second apart, because the timer only runs every so often and would space ticks of
+ * their own unevenly.
+ */
+export const COUNTDOWN_SOUND_AT_MS = COUNTDOWN_MS + COUNTDOWN_LEAD_MS;
 
 /**
  * The shortest get-ready countdown that gets ticks. A shorter one (the warm-up's 3 s side switch)
@@ -69,21 +75,22 @@ function nextCue(next: WorkoutStep): WorkoutCue {
   return next.side !== undefined && continuesExercise(next) ? 'switchSides' : 'done';
 }
 
-/**
- * Whether going from `beforeMs` to `afterMs` left passes a whole second from `withinMs` down to 1:
- * the moment the timer's number turns to 3, 2 or 1, since it shows the seconds rounded up.
- */
-function crossedSecond(beforeMs: number, afterMs: number, withinMs: number) {
-  const second = Math.ceil(afterMs / 1000) * 1000;
-  return second > 0 && second <= withinMs && beforeMs > second;
-}
-
 export function createPlayerReducer(
   steps: WorkoutStep[],
   bufferMs: number,
   sideSwitchBufferMs = bufferMs,
   setRestBufferMs = sideSwitchBufferMs
 ) {
+  /** Whether the get-ready countdown before `index` is long enough to tick (see `MIN_TICKING_BUFFER_MS`). */
+  function ticks(index: number) {
+    return stepBufferMs(steps[index], bufferMs, sideSwitchBufferMs, setRestBufferMs) >= MIN_TICKING_BUFFER_MS;
+  }
+
+  /** The countdown sound, from as far into it as the countdown is, which is late by up to a timer tick. */
+  function countdownCue(remainingMs: number): Cue {
+    return { type: 'countdown', fromMs: COUNTDOWN_SOUND_AT_MS - remainingMs };
+  }
+
   function startStep(state: PlayerState, index: number): PlayerState {
     const remainingMs = stepBufferMs(steps[index], bufferMs, sideSwitchBufferMs, setRestBufferMs);
     return { ...state, index, phase: 'buffer', remainingMs, countdown: state.countdown + 1 };
@@ -103,10 +110,9 @@ export function createPlayerReducer(
         const remainingMs = state.remainingMs - action.deltaMs;
         if (remainingMs > 0) {
           if (state.phase === 'buffer') {
-            const ticks =
-              stepBufferMs(steps[state.index], bufferMs, sideSwitchBufferMs, setRestBufferMs) >= MIN_TICKING_BUFFER_MS &&
-              crossedSecond(state.remainingMs - TICK_LEAD_MS, remainingMs - TICK_LEAD_MS, COUNTDOWN_MS);
-            return { ...state, remainingMs, cue: ticks ? { type: 'countdownTick' } : state.cue };
+            const startsSound =
+              ticks(state.index) && state.remainingMs > COUNTDOWN_SOUND_AT_MS && remainingMs <= COUNTDOWN_SOUND_AT_MS;
+            return { ...state, remainingMs, cue: startsSound ? countdownCue(remainingMs) : state.cue };
           }
           // Holds too short for a real 10 s warning (dev fast mode) get it halfway, so the cue can still be heard.
           const warningMs = Math.min(WARNING_MS, (steps[state.index].durationSeconds * 1000) / 2);
@@ -130,8 +136,16 @@ export function createPlayerReducer(
       }
       case 'pause':
         return { ...state, paused: true };
-      case 'resume':
-        return { ...state, paused: false };
+      case 'resume': {
+        // Pausing stops the countdown sound, so resuming picks it up from where the countdown is.
+        const resumesSound =
+          state.paused &&
+          state.phase === 'buffer' &&
+          state.timeoutMs === undefined &&
+          ticks(state.index) &&
+          state.remainingMs <= COUNTDOWN_SOUND_AT_MS;
+        return { ...state, paused: false, cue: resumesSound ? countdownCue(state.remainingMs) : state.cue };
+      }
       case 'reset':
         return startStep(state, state.index);
       case 'goTo':

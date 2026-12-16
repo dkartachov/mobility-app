@@ -98,7 +98,10 @@ export function WorkoutPlayer({
     countdown: 0,
   });
   const [completing, setCompleting] = useState(false);
-  useWorkoutCues(state.cue, { celebrate });
+  useWorkoutCues(state.cue, {
+    celebrate,
+    countdown: state.phase === 'buffer' && !state.paused && state.timeoutMs === undefined ? state.countdown : undefined,
+  });
   // A locked screen would background the app, pausing the cues mid-workout.
   useKeepAwake();
 
