@@ -1,7 +1,7 @@
 import { EXERCISES } from '@/data/exercises';
 
 import type { WorkoutStep } from './workout';
-import { createPlayerReducer, type PlayerState } from './workout-player';
+import { createPlayerReducer, TICK_LEAD_MS, type PlayerState } from './workout-player';
 
 const BUFFER_MS = 10_000;
 const steps: WorkoutStep[] = [
@@ -91,10 +91,11 @@ describe('get-ready countdown cues', () => {
   }
 
   it('ticks as the timer turns to 3, 2 and 1, and starts the hold quietly', () => {
-    expect(run(resting, BUFFER_MS)).toEqual([
-      { atMs: 7000, type: 'countdownTick' },
-      { atMs: 8000, type: 'countdownTick' },
-      { atMs: 9000, type: 'countdownTick' },
+    // Each tick is cued early by the silence its sound starts with, so it's heard on the second.
+    expect(run(resting, BUFFER_MS, 50)).toEqual([
+      { atMs: 7000 - TICK_LEAD_MS, type: 'countdownTick' },
+      { atMs: 8000 - TICK_LEAD_MS, type: 'countdownTick' },
+      { atMs: 9000 - TICK_LEAD_MS, type: 'countdownTick' },
     ]);
   });
 

@@ -35,6 +35,14 @@ const WARNING_MS = 10_000;
 const COUNTDOWN_MS = 3000;
 
 /**
+ * How far ahead of each second its tick is cued. The tick sound starts with this much silence:
+ * after a few quiet seconds the phone's audio output goes to sleep, and waking it cuts off the
+ * start of the next sound, which would otherwise be all of the first tick. Cueing it early keeps
+ * the tick itself on the second.
+ */
+export const TICK_LEAD_MS = 200;
+
+/**
  * The shortest get-ready countdown that gets ticks. A shorter one (the warm-up's 3 s side switch)
  * would tick over the ding and "switch sides" that start it, so it stays quiet.
  */
@@ -62,12 +70,12 @@ function nextCue(next: WorkoutStep): WorkoutCue {
 }
 
 /**
- * Whether going from `beforeMs` to `afterMs` left passes a whole second at or under `withinMs`:
+ * Whether going from `beforeMs` to `afterMs` left passes a whole second from `withinMs` down to 1:
  * the moment the timer's number turns to 3, 2 or 1, since it shows the seconds rounded up.
  */
 function crossedSecond(beforeMs: number, afterMs: number, withinMs: number) {
   const second = Math.ceil(afterMs / 1000) * 1000;
-  return second <= withinMs && beforeMs > second;
+  return second > 0 && second <= withinMs && beforeMs > second;
 }
 
 export function createPlayerReducer(
@@ -97,7 +105,7 @@ export function createPlayerReducer(
           if (state.phase === 'buffer') {
             const ticks =
               stepBufferMs(steps[state.index], bufferMs, sideSwitchBufferMs, setRestBufferMs) >= MIN_TICKING_BUFFER_MS &&
-              crossedSecond(state.remainingMs, remainingMs, COUNTDOWN_MS);
+              crossedSecond(state.remainingMs - TICK_LEAD_MS, remainingMs - TICK_LEAD_MS, COUNTDOWN_MS);
             return { ...state, remainingMs, cue: ticks ? { type: 'countdownTick' } : state.cue };
           }
           // Holds too short for a real 10 s warning (dev fast mode) get it halfway, so the cue can still be heard.
