@@ -1,7 +1,7 @@
 import { EXERCISES } from '@/data/exercises';
 
 import type { WorkoutStep } from './workout';
-import { COUNTDOWN_SOUND_AT_MS, createPlayerReducer, type PlayerState } from './workout-player';
+import { COUNTDOWN_SOUND_AT_MS, createPlayerReducer, msUntilNextChange, type PlayerState } from './workout-player';
 
 const BUFFER_MS = 10_000;
 const steps: WorkoutStep[] = [
@@ -96,10 +96,9 @@ describe('get-ready countdown cues', () => {
     ]);
   });
 
-  it('starts the sound as far in as a late timer tick leaves the countdown, keeping the ticks on time', () => {
-    // 10 000 → 6 900 → 2 900: the timer only noticed 300 ms after the sound was due.
-    const late = reducer(reducer(resting, { type: 'tick', deltaMs: 3100 }), { type: 'tick', deltaMs: 4000 });
-    expect(late.cue).toEqual({ type: 'countdown', fromMs: COUNTDOWN_SOUND_AT_MS - 2900 });
+  it('starts the sound from its beginning even when the timer wakes late, keeping its lead-in silence', () => {
+    const late = reducer({ ...resting, remainingMs: COUNTDOWN_SOUND_AT_MS + 100 }, { type: 'tick', deltaMs: 120 });
+    expect(late.cue).toEqual({ type: 'countdown', fromMs: 0 });
   });
 
   it('picks the sound up where the countdown is when resumed within it', () => {
@@ -137,6 +136,52 @@ describe('get-ready countdown cues', () => {
     const switching: PlayerState = { index: 1, phase: 'buffer', remainingMs: 3000, paused: false, countdown: 0 };
     expect(run(switching, 3000, 250, sidedReducer)).toEqual([]);
     expect(sidedReducer({ ...switching, remainingMs: 2000, paused: true }, { type: 'resume' }).cue).toBeUndefined();
+  });
+});
+
+describe('timer wake-ups', () => {
+  const at = (state: Partial<PlayerState>): PlayerState => ({
+    index: 0,
+    phase: 'active',
+    remainingMs: 10_000,
+    paused: false,
+    countdown: 0,
+    ...state,
+  });
+
+  it('wakes when the number on screen next changes', () => {
+    expect(msUntilNextChange(at({ remainingMs: 25_000 }))).toBe(1000);
+    expect(msUntilNextChange(at({ remainingMs: 24_350 }))).toBe(350);
+    expect(msUntilNextChange(at({ remainingMs: 400 }))).toBe(400);
+  });
+
+  it('wakes for the countdown sound between two numbers', () => {
+    expect(msUntilNextChange(at({ phase: 'buffer', remainingMs: 4000 }))).toBe(4000 - COUNTDOWN_SOUND_AT_MS);
+    expect(msUntilNextChange(at({ phase: 'buffer', remainingMs: COUNTDOWN_SOUND_AT_MS }))).toBe(COUNTDOWN_SOUND_AT_MS % 1000);
+    // Not for a hold, which has no countdown sound.
+    expect(msUntilNextChange(at({ remainingMs: 4000 }))).toBe(1000);
+  });
+
+  it("follows the timeout's clock while one runs", () => {
+    expect(msUntilNextChange(at({ phase: 'buffer', remainingMs: 4000, timeoutMs: 12_700 }))).toBe(700);
+  });
+
+  it('lands every number change and the countdown sound on time through a whole rest', () => {
+    const reducer = createPlayerReducer(steps, BUFFER_MS);
+    let state: PlayerState = { index: 1, phase: 'buffer', remainingMs: BUFFER_MS, paused: false, countdown: 0 };
+    const wakes: number[] = [];
+    const soundAt: number[] = [];
+    let elapsed = 0;
+    while (state.phase === 'buffer') {
+      const wait = msUntilNextChange(state);
+      elapsed += wait;
+      const next = reducer(state, { type: 'tick', deltaMs: wait });
+      if (next.cue !== state.cue) soundAt.push(elapsed);
+      wakes.push(elapsed);
+      state = next;
+    }
+    expect(wakes).toEqual([1000, 2000, 3000, 4000, 5000, 6000, 6800, 7000, 8000, 9000, 10_000]);
+    expect(soundAt).toEqual([BUFFER_MS - COUNTDOWN_SOUND_AT_MS]);
   });
 });
 
