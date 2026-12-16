@@ -1,12 +1,14 @@
 /**
  * Development-only switches, toggled from the Developer section in Settings. They always read
- * as off in production builds, even if a value was stored.
+ * as off outside the development build, even if a value was stored (see `DEV_TOOLS_ENABLED`).
  */
 import Storage from 'expo-sqlite/kv-store';
 import { useSyncExternalStore } from 'react';
 
+import { DEV_TOOLS_ENABLED } from './app-variant';
+
 function devSwitch(key: string) {
-  let enabled = __DEV__ && Storage.getItemSync(key) === 'true';
+  let enabled = DEV_TOOLS_ENABLED && Storage.getItemSync(key) === 'true';
   const listeners = new Set<() => void>();
 
   const subscribe = (listener: () => void) => {
@@ -15,7 +17,7 @@ function devSwitch(key: string) {
   };
   const get = () => enabled;
   const set = (next: boolean) => {
-    if (!__DEV__) return;
+    if (!DEV_TOOLS_ENABLED) return;
     Storage.setItemSync(key, String(next));
     enabled = next;
     listeners.forEach((listener) => listener());
