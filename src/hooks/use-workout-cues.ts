@@ -2,10 +2,10 @@ import { type AudioPlayer, setAudioModeAsync, useAudioPlayer } from 'expo-audio'
 import { useEffect } from 'react';
 
 /**
- * `countdownTick` marks the last 3, 2, 1 seconds of a get-ready countdown and `go` starts the hold
- * after it. `done` ends a hold; `finished` ends the last hold, and so the whole session.
+ * `countdownTick` marks the last 3, 2, 1 seconds of a get-ready countdown. `done` ends a hold;
+ * `finished` ends the last hold, and so the whole session.
  */
-export type WorkoutCue = 'countdownTick' | 'go' | 'tenSeconds' | 'switchSides' | 'done' | 'finished' | 'timeoutOver';
+export type WorkoutCue = 'countdownTick' | 'tenSeconds' | 'switchSides' | 'done' | 'finished' | 'timeoutOver';
 
 /**
  * Plays `cue` whenever a new cue object arrives. Pass a fresh object for every cue, so the same
@@ -16,7 +16,6 @@ export type WorkoutCue = 'countdownTick' | 'go' | 'tenSeconds' | 'switchSides' |
 export function useWorkoutCues(cue: { type: WorkoutCue } | undefined, { celebrate = false } = {}) {
   const players = {
     countdownTick: useAudioPlayer(require('@/assets/sounds/countdown-tick.wav')),
-    go: useAudioPlayer(require('@/assets/sounds/go.wav')),
     tenSeconds: useAudioPlayer(require('@/assets/sounds/ten-seconds-1.m4a')),
     switchSides: useAudioPlayer(require('@/assets/sounds/switch-sides-1.m4a')),
     done: useAudioPlayer(require('@/assets/sounds/ding.wav')),

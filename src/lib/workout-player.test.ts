@@ -90,23 +90,17 @@ describe('get-ready countdown cues', () => {
     return cues;
   }
 
-  it('ticks as the timer turns to 3, 2 and 1, then starts the hold with the go tone', () => {
+  it('ticks as the timer turns to 3, 2 and 1, and starts the hold quietly', () => {
     expect(run(resting, BUFFER_MS)).toEqual([
       { atMs: 7000, type: 'countdownTick' },
       { atMs: 8000, type: 'countdownTick' },
       { atMs: 9000, type: 'countdownTick' },
-      { atMs: 10_000, type: 'go' },
     ]);
   });
 
   it('ticks once per second even when the timer ticks unevenly', () => {
     const cues = run(resting, BUFFER_MS, 400).map((cue) => cue.type);
-    expect(cues).toEqual(['countdownTick', 'countdownTick', 'countdownTick', 'go']);
-  });
-
-  it('lets the go tone start the hold, leaving the ding for its end', () => {
-    const started = reducer({ ...resting, remainingMs: 100 }, { type: 'tick', deltaMs: 100 });
-    expect(started).toMatchObject({ phase: 'active', cue: { type: 'go' } });
+    expect(cues).toEqual(['countdownTick', 'countdownTick', 'countdownTick']);
   });
 
   it('stays quiet through a paused countdown', () => {
@@ -123,16 +117,14 @@ describe('get-ready countdown cues', () => {
     expect(run({ ...holding, remainingMs: 4000 }, 3900)).toEqual([]);
   });
 
-  it('only plays the go tone after a countdown too short to tick over the cues that start it', () => {
+  it("doesn't tick in a countdown too short to tick over the cues that start it", () => {
     const twoSided = EXERCISES.find((exercise) => exercise.twoSided)!;
     const sided: WorkoutStep[] = [
       { exercise: twoSided, durationSeconds: 30, side: 1 },
       { exercise: twoSided, durationSeconds: 30, side: 2 },
     ];
     const switching: PlayerState = { index: 1, phase: 'buffer', remainingMs: 3000, paused: false, countdown: 0 };
-    expect(run(switching, 3000, 250, createPlayerReducer(sided, BUFFER_MS, 3000))).toEqual([
-      { atMs: 3000, type: 'go' },
-    ]);
+    expect(run(switching, 3000, 250, createPlayerReducer(sided, BUFFER_MS, 3000))).toEqual([]);
   });
 });
 

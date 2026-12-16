@@ -31,12 +31,12 @@ export type PlayerAction =
 /** When the "10 seconds" cue is spoken. */
 const WARNING_MS = 10_000;
 
-/** The get-ready countdown ticks at 3, 2 and 1 seconds left, then the hold starts with the go tone. */
+/** The get-ready countdown ticks at 3, 2 and 1 seconds left. */
 const COUNTDOWN_MS = 3000;
 
 /**
  * The shortest get-ready countdown that gets ticks. A shorter one (the warm-up's 3 s side switch)
- * would tick over the ding and "switch sides" that start it, so it only gets the go tone.
+ * would tick over the ding and "switch sides" that start it, so it stays quiet.
  */
 const MIN_TICKING_BUFFER_MS = 2 * COUNTDOWN_MS;
 
@@ -112,7 +112,6 @@ export function createPlayerReducer(
             phase: 'active',
             remainingMs: steps[state.index].durationSeconds * 1000,
             countdown: state.countdown + 1,
-            cue: { type: 'go' },
           };
         }
         const next = steps[state.index + 1];
