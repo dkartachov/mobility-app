@@ -75,6 +75,67 @@ describe('cues', () => {
   });
 });
 
+describe('get-ready countdown cues', () => {
+  const resting: PlayerState = { index: 1, phase: 'buffer', remainingMs: BUFFER_MS, paused: false, countdown: 3 };
+
+  /** Runs the timer in steps of `deltaMs` for `forMs`, collecting each new cue and when it came. */
+  function run(from: PlayerState, forMs: number, deltaMs = 250, run = reducer) {
+    const cues: { atMs: number; type: string }[] = [];
+    let state = from;
+    for (let elapsed = deltaMs; elapsed <= forMs; elapsed += deltaMs) {
+      const next = run(state, { type: 'tick', deltaMs });
+      if (next.cue && next.cue !== state.cue) cues.push({ atMs: elapsed, type: next.cue.type });
+      state = next;
+    }
+    return cues;
+  }
+
+  it('ticks as the timer turns to 3, 2 and 1, then starts the hold with the go tone', () => {
+    expect(run(resting, BUFFER_MS)).toEqual([
+      { atMs: 7000, type: 'countdownTick' },
+      { atMs: 8000, type: 'countdownTick' },
+      { atMs: 9000, type: 'countdownTick' },
+      { atMs: 10_000, type: 'go' },
+    ]);
+  });
+
+  it('ticks once per second even when the timer ticks unevenly', () => {
+    const cues = run(resting, BUFFER_MS, 400).map((cue) => cue.type);
+    expect(cues).toEqual(['countdownTick', 'countdownTick', 'countdownTick', 'go']);
+  });
+
+  it('lets the go tone start the hold, leaving the ding for its end', () => {
+    const started = reducer({ ...resting, remainingMs: 100 }, { type: 'tick', deltaMs: 100 });
+    expect(started).toMatchObject({ phase: 'active', cue: { type: 'go' } });
+  });
+
+  it('stays quiet through a paused countdown', () => {
+    const paused = { ...resting, remainingMs: 3500, paused: true };
+    expect(reducer(paused, { type: 'tick', deltaMs: 1000 })).toBe(paused);
+  });
+
+  it("doesn't tick until a timeout is over", () => {
+    const onTimeout = { ...resting, remainingMs: 3500, timeoutMs: 30_000 };
+    expect(reducer(onTimeout, { type: 'tick', deltaMs: 1000 }).cue).toBeUndefined();
+  });
+
+  it("doesn't tick during a hold's last seconds", () => {
+    expect(run({ ...holding, remainingMs: 4000 }, 3900)).toEqual([]);
+  });
+
+  it('only plays the go tone after a countdown too short to tick over the cues that start it', () => {
+    const twoSided = EXERCISES.find((exercise) => exercise.twoSided)!;
+    const sided: WorkoutStep[] = [
+      { exercise: twoSided, durationSeconds: 30, side: 1 },
+      { exercise: twoSided, durationSeconds: 30, side: 2 },
+    ];
+    const switching: PlayerState = { index: 1, phase: 'buffer', remainingMs: 3000, paused: false, countdown: 0 };
+    expect(run(switching, 3000, 250, createPlayerReducer(sided, BUFFER_MS, 3000))).toEqual([
+      { atMs: 3000, type: 'go' },
+    ]);
+  });
+});
+
 describe('side switch countdown', () => {
   const SWITCH_MS = 3000;
   const twoSided = EXERCISES.find((exercise) => exercise.twoSided)!;

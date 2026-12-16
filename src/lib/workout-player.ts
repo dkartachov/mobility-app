@@ -31,6 +31,15 @@ export type PlayerAction =
 /** When the "10 seconds" cue is spoken. */
 const WARNING_MS = 10_000;
 
+/** The get-ready countdown ticks at 3, 2 and 1 seconds left, then the hold starts with the go tone. */
+const COUNTDOWN_MS = 3000;
+
+/**
+ * The shortest get-ready countdown that gets ticks. A shorter one (the warm-up's 3 s side switch)
+ * would tick over the ding and "switch sides" that start it, so it only gets the go tone.
+ */
+const MIN_TICKING_BUFFER_MS = 2 * COUNTDOWN_MS;
+
 /**
  * The get-ready countdown before a step. Switching sides or starting another set of the same
  * exercise can take less time than getting into a new exercise, since you're already set up for it.
@@ -50,6 +59,15 @@ export function stepBufferMs(
 /** The cue for moving on to `next`: switching sides gets a voice cue after the ding, anything else just the ding. */
 function nextCue(next: WorkoutStep): WorkoutCue {
   return next.side !== undefined && continuesExercise(next) ? 'switchSides' : 'done';
+}
+
+/**
+ * Whether going from `beforeMs` to `afterMs` left passes a whole second at or under `withinMs`:
+ * the moment the timer's number turns to 3, 2 or 1, since it shows the seconds rounded up.
+ */
+function crossedSecond(beforeMs: number, afterMs: number, withinMs: number) {
+  const second = Math.ceil(afterMs / 1000) * 1000;
+  return second <= withinMs && beforeMs > second;
 }
 
 export function createPlayerReducer(
@@ -76,10 +94,15 @@ export function createPlayerReducer(
         }
         const remainingMs = state.remainingMs - action.deltaMs;
         if (remainingMs > 0) {
+          if (state.phase === 'buffer') {
+            const ticks =
+              stepBufferMs(steps[state.index], bufferMs, sideSwitchBufferMs, setRestBufferMs) >= MIN_TICKING_BUFFER_MS &&
+              crossedSecond(state.remainingMs, remainingMs, COUNTDOWN_MS);
+            return { ...state, remainingMs, cue: ticks ? { type: 'countdownTick' } : state.cue };
+          }
           // Holds too short for a real 10 s warning (dev fast mode) get it halfway, so the cue can still be heard.
           const warningMs = Math.min(WARNING_MS, (steps[state.index].durationSeconds * 1000) / 2);
-          const crossedWarning =
-            state.phase === 'active' && state.remainingMs > warningMs && remainingMs <= warningMs;
+          const crossedWarning = state.remainingMs > warningMs && remainingMs <= warningMs;
           return { ...state, remainingMs, cue: crossedWarning ? { type: 'tenSeconds' } : state.cue };
         }
 
@@ -89,6 +112,7 @@ export function createPlayerReducer(
             phase: 'active',
             remainingMs: steps[state.index].durationSeconds * 1000,
             countdown: state.countdown + 1,
+            cue: { type: 'go' },
           };
         }
         const next = steps[state.index + 1];
