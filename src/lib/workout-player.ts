@@ -14,7 +14,10 @@ export type PlayerState = {
   countdown: number;
   /** Time left in a timeout, if one is running. The exercise timer waits at its start until it ends. */
   timeoutMs?: number;
-  /** The latest sound cue. Only set by the timer itself, so skipping around stays quiet. */
+  /**
+   * The latest sound cue. Only set by the timer itself, and by resuming within the countdown sound,
+   * so skipping around stays quiet.
+   */
   cue?: Cue;
 };
 

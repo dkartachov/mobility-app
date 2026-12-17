@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { WorkoutPlayer } from '@/components/workout-player';
@@ -156,5 +156,59 @@ describe('workout player sets', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Previous exercise' }));
     expect(screen.getByText('Set 1 of 2')).toBeTruthy();
     expect(screen.getByText('Side 2 of 2')).toBeTruthy();
+  });
+});
+
+describe('workout player timer', () => {
+  beforeEach(() => jest.useFakeTimers({ now: 1_000_000 }));
+  afterEach(() => jest.useRealTimers());
+
+  /** The workout's clock: the first one on screen, under a timeout's if one is open. */
+  const clock = () => screen.getAllByText(/^\d+:\d\d$/)[0].props.children as string;
+
+  /** Runs time on in 10 ms steps for `forMs`, noting when the clock changes, from when this started. */
+  async function watchClock(forMs: number) {
+    const changes: [number, string][] = [];
+    let shown = clock();
+    for (let elapsed = 10; elapsed <= forMs; elapsed += 10) {
+      await act(async () => {
+        jest.advanceTimersByTime(10);
+      });
+      if (clock() !== shown) changes.push([elapsed, (shown = clock())]);
+    }
+    return changes;
+  }
+
+  it('changes the number on each second, so the countdown ticks land with it', async () => {
+    await renderPlayer();
+
+    expect(clock()).toBe('0:05');
+    expect(await watchClock(6000)).toEqual([
+      [1000, '0:04'],
+      [2000, '0:03'],
+      [3000, '0:02'],
+      [4000, '0:01'],
+      [5000, '1:00'],
+      [6000, '0:59'],
+    ]);
+  });
+
+  it('gives a countdown started over between two seconds its full first second', async () => {
+    await renderPlayer();
+    await watchClock(2600);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Reset timer' }));
+    expect(clock()).toBe('0:05');
+    expect((await watchClock(2000)).map(([elapsed]) => elapsed)).toEqual([1000, 2000]);
+  });
+
+  it('gives the countdown its full first second after a timeout ended early', async () => {
+    await renderPlayer();
+    await fireEvent.press(screen.getByText('Timeout'));
+    await watchClock(1900);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Resume workout' }));
+    expect(clock()).toBe('0:05');
+    expect((await watchClock(2000)).map(([elapsed]) => elapsed)).toEqual([1000, 2000]);
   });
 });

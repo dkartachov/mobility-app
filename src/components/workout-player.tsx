@@ -109,16 +109,18 @@ export function WorkoutPlayer({
   const ticking = running || onTimeout;
   // When the timer last ran, while it's running. Kept across the wake-ups below, which each state change reschedules.
   const lastTickAt = useRef<number | undefined>(undefined);
-  const timedCountdown = useRef(state.countdown);
+  // The clock on screen: the step's countdown, or a timeout's.
+  const clock = `${state.countdown}:${onTimeout}`;
+  const timedClock = useRef(clock);
   useEffect(() => {
     if (!ticking) {
       lastTickAt.current = undefined;
       return;
     }
-    // A new countdown (skipping, starting over, the next step) starts timing from now, so it doesn't
-    // lose the time since the last wake-up.
-    if (lastTickAt.current === undefined || state.countdown !== timedCountdown.current) lastTickAt.current = Date.now();
-    timedCountdown.current = state.countdown;
+    // A new clock (skipping, starting over, the next step, a timeout starting or ending) starts timing
+    // from now, so it doesn't lose the time since the last wake-up.
+    if (lastTickAt.current === undefined || clock !== timedClock.current) lastTickAt.current = Date.now();
+    timedClock.current = clock;
     // Wake when the number next changes or a sound is due, not every so often, so they land on time.
     // Counted from the last wake-up, since a tap in between (adding time to a timeout) reschedules it.
     const delay = Math.max(0, msUntilNextChange(state) - (Date.now() - lastTickAt.current));
@@ -129,7 +131,7 @@ export function WorkoutPlayer({
       lastTickAt.current = now;
     }, delay);
     return () => clearTimeout(id);
-  }, [ticking, state]);
+  }, [ticking, state, clock]);
 
   const step = steps[state.index];
   // An exercise's sets and sides span several steps but count as one exercise.
