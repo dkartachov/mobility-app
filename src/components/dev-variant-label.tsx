@@ -1,13 +1,10 @@
-import * as Application from 'expo-application';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Spacing } from '@/constants/theme';
+import { IS_DEV_VARIANT } from '@/lib/app-variant';
 
 const DEV_COLOR = '#E8590C';
-
-// The installed app's ID rather than `__DEV__`, which a development build loses when it runs an EAS update.
-const isDevVariant = Application.applicationId === 'com.hogos.plie.dev';
 
 /**
  * A "DEV" label in the development build, so it can't be mistaken for preview or production. It
@@ -15,7 +12,7 @@ const isDevVariant = Application.applicationId === 'com.hogos.plie.dev';
  * stack header leaves empty.
  */
 export function DevVariantLabel() {
-  return isDevVariant ? <DevLabel /> : null;
+  return IS_DEV_VARIANT ? <DevLabel /> : null;
 }
 
 function DevLabel() {

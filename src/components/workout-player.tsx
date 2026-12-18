@@ -1,5 +1,5 @@
 import { useKeepAwake } from 'expo-keep-awake';
-import { useEffect, useReducer, useState, type ComponentProps } from 'react';
+import { useEffect, useReducer, useRef, useState, type ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
   css,
@@ -35,9 +35,8 @@ import { haptic } from '@/lib/haptics';
 import { useColorScheme } from '@/lib/theme-preference';
 import { TIMEOUT_EXTEND_SECONDS, getTimeoutSeconds } from '@/lib/timeout-preference';
 import { SHORT_TIMEOUT_SECONDS, exerciseStarts, formatClock, restsBeforeSet, type WorkoutStep } from '@/lib/workout';
-import { createPlayerReducer, stepBufferMs } from '@/lib/workout-player';
+import { createPlayerReducer, msUntilNextChange, stepBufferMs } from '@/lib/workout-player';
 
-const TICK_MS = 250;
 /** A hold's last seconds, counted down with a pulse. */
 const FINAL_SECONDS = 3;
 /** How long a new exercise takes to fade in. */
@@ -98,24 +97,41 @@ export function WorkoutPlayer({
     countdown: 0,
   });
   const [completing, setCompleting] = useState(false);
-  useWorkoutCues(state.cue, { celebrate });
+  useWorkoutCues(state.cue, {
+    celebrate,
+    countdown: state.phase === 'buffer' && !state.paused && state.timeoutMs === undefined ? state.countdown : undefined,
+  });
   // A locked screen would background the app, pausing the cues mid-workout.
   useKeepAwake();
 
   const onTimeout = state.timeoutMs !== undefined;
   const running = !state.paused && state.phase !== 'finished' && !completing && !onTimeout;
   const ticking = running || onTimeout;
+  // When the timer last ran, while it's running. Kept across the wake-ups below, which each state change reschedules.
+  const lastTickAt = useRef<number | undefined>(undefined);
+  // The clock on screen: the step's countdown, or a timeout's.
+  const clock = `${state.countdown}:${onTimeout}`;
+  const timedClock = useRef(clock);
   useEffect(() => {
-    if (!ticking) return;
-    // Measure real elapsed time rather than trusting the interval, which drifts and stops in the background.
-    let last = Date.now();
-    const id = setInterval(() => {
+    if (!ticking) {
+      lastTickAt.current = undefined;
+      return;
+    }
+    // A new clock (skipping, starting over, the next step, a timeout starting or ending) starts timing
+    // from now, so it doesn't lose the time since the last wake-up.
+    if (lastTickAt.current === undefined || clock !== timedClock.current) lastTickAt.current = Date.now();
+    timedClock.current = clock;
+    // Wake when the number next changes or a sound is due, not every so often, so they land on time.
+    // Counted from the last wake-up, since a tap in between (adding time to a timeout) reschedules it.
+    const delay = Math.max(0, msUntilNextChange(state) - (Date.now() - lastTickAt.current));
+    const id = setTimeout(() => {
+      // Measure real elapsed time rather than trusting the timeout, which runs late and stops in the background.
       const now = Date.now();
-      dispatch({ type: 'tick', deltaMs: now - last });
-      last = now;
-    }, TICK_MS);
-    return () => clearInterval(id);
-  }, [ticking]);
+      dispatch({ type: 'tick', deltaMs: now - (lastTickAt.current ?? now) });
+      lastTickAt.current = now;
+    }, delay);
+    return () => clearTimeout(id);
+  }, [ticking, state, clock]);
 
   const step = steps[state.index];
   // An exercise's sets and sides span several steps but count as one exercise.

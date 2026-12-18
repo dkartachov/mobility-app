@@ -20,6 +20,7 @@ import { Spacing } from '@/constants/theme';
 import { EXERCISES } from '@/data/exercises';
 import { RETEST_INTERVAL_DAYS } from '@/db/mobility-tests';
 import { useTheme } from '@/hooks/use-theme';
+import { DEV_TOOLS_ENABLED } from '@/lib/app-variant';
 import { isBackupConfigured, useBackupState } from '@/lib/backup';
 import { useCanSendFeedback } from '@/lib/feedback';
 import { resetInstructions } from '@/lib/instructions';
@@ -303,7 +304,7 @@ export default function SettingsScreen() {
           </Card>
         </View>
 
-        {__DEV__ && <DevTools />}
+        {DEV_TOOLS_ENABLED && <DevTools />}
       </ScrollView>
     </ThemedView>
   );
