@@ -37,8 +37,6 @@ export function SettingsSection({ title, footer, children }: { title?: string; f
 export function SettingsGroup({ children }: { children: ReactNode }) {
   const theme = useTheme();
   const rows = Children.toArray(children);
-  // Lines start where the text does, not under the icons.
-  const hasIcons = rows.some((row) => isValidElement<{ icon?: unknown }>(row) && row.props.icon);
   return (
     <Card style={styles.group}>
       {/* Clips pressed rows to the rounded corners. Not on the card itself: on iOS that would clip its shadow too. */}
@@ -47,10 +45,11 @@ export function SettingsGroup({ children }: { children: ReactNode }) {
           <Fragment key={index}>
             {index > 0 && (
               <View
+                testID="settings-divider"
                 style={[
                   styles.divider,
                   { backgroundColor: theme.border },
-                  hasIcons && { marginLeft: Spacing.three + ROW_ICON_SIZE + Spacing.twoAndHalf },
+                  hasIcon(child) && { marginLeft: Spacing.three + ROW_ICON_SIZE + Spacing.twoAndHalf },
                 ]}
               />
             )}
@@ -60,6 +59,11 @@ export function SettingsGroup({ children }: { children: ReactNode }) {
       </View>
     </Card>
   );
+}
+
+/** Whether a row has an icon, so the line above it starts where its text does, not under the icon. */
+function hasIcon(row: ReturnType<typeof Children.toArray>[number]) {
+  return isValidElement<{ icon?: unknown }>(row) && Boolean(row.props.icon);
 }
 
 type SettingsRowProps = {

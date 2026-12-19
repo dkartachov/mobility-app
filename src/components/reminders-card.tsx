@@ -112,13 +112,15 @@ export function RemindersCard() {
           onToggleIosPicker={() => setIosPickerId(iosPickerId === reminder.id ? undefined : reminder.id)}
         />
       ))}
+      {/* Reaches down over the card's padding, so a tap just under it still counts. */}
       <Pressable
         accessibilityRole="button"
+        hitSlop={{ bottom: Spacing.three }}
         onPress={add}
         style={({ pressed }) => [
           styles.addRow,
-          styles.divided,
-          { borderTopColor: theme.border },
+          // A line under whatever is above: the hint, the permission warning or the last reminder.
+          reminders !== undefined && [styles.divided, { borderTopColor: theme.border }],
           pressed && { opacity: 0.6 },
         ]}>
         <Icon name={{ ios: 'plus.circle.fill', android: 'add_circle' }} color="tint" size={24} />
@@ -233,6 +235,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.twoAndHalf,
+    // Material's minimum touch target.
+    minHeight: 48,
   },
   addText: {
     fontWeight: 700,
