@@ -59,7 +59,7 @@ describe('promptForReminderIfDue', () => {
   it('accepting opens the reminders section of Settings and snoozes', async () => {
     action(await prompt(), 'Set a reminder').onPress();
 
-    expect(mockNavigate).toHaveBeenCalledWith({ pathname: '/settings', params: { section: 'reminders' } });
+    expect(mockNavigate).toHaveBeenCalledWith('/reminders');
     await expectSnoozed();
   });
 

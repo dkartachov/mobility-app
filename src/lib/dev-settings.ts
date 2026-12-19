@@ -1,5 +1,5 @@
 /**
- * Development-only switches, toggled from the Developer section in Settings. They always read
+ * Development-only switches, toggled from the Developer screen (Settings, Developer tools). They always read
  * as off outside the development build, even if a value was stored (see `DEV_TOOLS_ENABLED`).
  */
 import Storage from 'expo-sqlite/kv-store';

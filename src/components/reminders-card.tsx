@@ -7,7 +7,6 @@ import { AppState, Linking, Platform, Pressable, StyleSheet, Switch, View } from
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Icon } from '@/components/icon';
-import { IconBadge } from '@/components/icon-badge';
 import { PressableScale } from '@/components/pressable-scale';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
@@ -39,7 +38,7 @@ const WEEKDAY_NAMES: Record<Weekday, string> = {
   7: 'Saturday',
 };
 
-/** The Settings card for exercise reminders: add, edit or remove times and the days they repeat. */
+/** The card for exercise reminders on the Reminders screen: add, edit or remove times and the days they repeat. */
 export function RemindersCard() {
   const db = useSQLiteContext();
   const reminders = useReminders();
@@ -90,10 +89,6 @@ export function RemindersCard() {
 
   return (
     <Card style={styles.card}>
-      <View style={styles.rowTitle}>
-        <IconBadge name={{ ios: 'bell.fill', android: 'notifications' }} size={32} />
-        <ThemedText type="smallBold">Exercise reminders</ThemedText>
-      </View>
       {reminders?.length === 0 && (
         <ThemedText themeColor="textSecondary">Pick the times of day you&apos;d like a nudge to exercise.</ThemedText>
       )}
@@ -103,10 +98,11 @@ export function RemindersCard() {
           <Button title="Allow notifications" variant="secondary" onPress={allowNotifications} />
         </>
       )}
-      {reminders?.map((reminder) => (
+      {reminders?.map((reminder, index) => (
         <ReminderRow
           key={reminder.id}
           reminder={reminder}
+          divided={index > 0 || !!showPermissionWarning}
           onChange={(next) => updateReminder(db, next)}
           onEnable={askPermission}
           onDelete={() => deleteReminder(db, reminder.id)}
@@ -121,6 +117,8 @@ export function RemindersCard() {
 
 type ReminderRowProps = {
   reminder: Reminder;
+  /** Draws a line above, to separate it from what comes before in the card. */
+  divided: boolean;
   onChange: (reminder: Reminder) => void;
   /** Called when the switch turns on, which is the moment to ask for permission again. */
   onEnable: () => void;
@@ -129,7 +127,7 @@ type ReminderRowProps = {
   onToggleIosPicker: () => void;
 };
 
-function ReminderRow({ reminder, onChange, onEnable, onDelete, iosPickerOpen, onToggleIosPicker }: ReminderRowProps) {
+function ReminderRow({ reminder, divided, onChange, onEnable, onDelete, iosPickerOpen, onToggleIosPicker }: ReminderRowProps) {
   const theme = useTheme();
   const { hour, minute, weekdays, enabled } = reminder;
   const time = formatTimeOfDay(hour, minute);
@@ -151,7 +149,7 @@ function ReminderRow({ reminder, onChange, onEnable, onDelete, iosPickerOpen, on
   };
 
   return (
-    <View style={[styles.reminder, { borderTopColor: theme.border }]}>
+    <View style={[styles.reminder, divided && [styles.divided, { borderTopColor: theme.border }]]}>
       <View style={styles.reminderHeader}>
         <Pressable
           accessibilityRole="button"
@@ -220,15 +218,12 @@ const styles = StyleSheet.create({
   card: {
     gap: Spacing.three,
   },
-  rowTitle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.twoAndHalf,
-  },
   reminder: {
+    gap: Spacing.two,
+  },
+  divided: {
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingTop: Spacing.three,
-    gap: Spacing.two,
   },
   reminderHeader: {
     flexDirection: 'row',
