@@ -29,7 +29,7 @@ export function ScoreBreakdown({ score, testId }: { score: MobilityScore; testId
             key={id}
             accessibilityRole="button"
             accessibilityLabel={`${label}: ${areaScore === null ? 'no score' : Math.round(areaScore)}. See measurements`}
-            onPress={() => router.push({ pathname: '/score-area/[area]', params: { area: id, testId } })}
+            onPress={() => router.navigate({ pathname: '/score-area/[area]', params: { area: id, testId } })}
             pressedScale={0.98}>
             <Card>
               <AreaHeader label={label} score={areaScore} />

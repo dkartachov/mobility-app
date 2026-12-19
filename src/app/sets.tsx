@@ -103,7 +103,7 @@ export default function SetsScreen() {
               value={`${inSets} of ${EXERCISES.length}`}
               disabled={!enabled}
               opens
-              onPress={() => router.push('/exercise-sets')}
+              onPress={() => router.navigate('/exercise-sets')}
             />
           </SettingsGroup>
         </SettingsSection>

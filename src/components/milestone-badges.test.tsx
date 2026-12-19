@@ -5,7 +5,7 @@ import { MILESTONE_HOURS } from '@/lib/milestones';
 
 import { MilestoneBadges, shapePoints } from './milestone-badges';
 
-jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
+jest.mock('expo-router', () => ({ router: { navigate: jest.fn() } }));
 
 describe('MilestoneBadges', () => {
   it('shows every milestone, marking only the ones reached', async () => {
@@ -21,10 +21,10 @@ describe('MilestoneBadges', () => {
     await render(<MilestoneBadges totalSeconds={3 * 3600} />);
 
     await fireEvent.press(screen.getByLabelText('3 hours, reached'));
-    expect(router.push).toHaveBeenCalledWith({ pathname: '/milestone-badge', params: { hours: 3 } });
+    expect(router.navigate).toHaveBeenCalledWith({ pathname: '/milestone-badge', params: { hours: 3 } });
 
     expect(screen.queryByRole('button', { name: '5 hours, not reached yet' })).toBeNull();
-    expect(router.push).toHaveBeenCalledTimes(1);
+    expect(router.navigate).toHaveBeenCalledTimes(1);
   });
 
   it('draws even the fanciest badges, still', async () => {

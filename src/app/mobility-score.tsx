@@ -51,7 +51,7 @@ export default function MobilityScoreScreen() {
               accessibilityRole="button"
               accessibilityLabel="How your score works"
               hitSlop={Spacing.two}
-              onPress={() => router.push('/score-info')}
+              onPress={() => router.navigate('/score-info')}
               style={[styles.infoButton, { backgroundColor: theme.backgroundElement }]}>
               <Icon name={{ ios: 'info.circle', android: 'info' }} size={22} color="textSecondary" />
             </PressableScale>
@@ -96,7 +96,7 @@ export default function MobilityScoreScreen() {
             <PressableScale
               accessibilityRole="button"
               accessibilityLabel={schedule.lastTestDate ? 'Retake test' : 'Take first test'}
-              onPress={() => router.push('/mobility-test')}
+              onPress={() => router.navigate('/mobility-test')}
               pressedScale={0.94}
               style={[styles.retake, { backgroundColor: theme.tint }]}>
               <Icon name={{ ios: 'arrow.counterclockwise', android: 'restart_alt' }} size={18} color="onTint" />

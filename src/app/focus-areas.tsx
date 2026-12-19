@@ -55,7 +55,7 @@ export default function FocusAreasScreen() {
             <ThemedText type="small" themeColor="textSecondary">
               Take a flexibility test to find your focus areas.
             </ThemedText>
-            <Button title="Take test" variant="secondary" onPress={() => router.push('/mobility-test')} />
+            <Button title="Take test" variant="secondary" onPress={() => router.navigate('/mobility-test')} />
           </Card>
         ) : (
           <>
@@ -111,7 +111,7 @@ function FocusArea({ area, score, weakest }: { area: ScoreArea; score: MobilityS
           <Button
             title="See measurements"
             variant="secondary"
-            onPress={() => router.push({ pathname: '/score-area/[area]', params: { area } })}
+            onPress={() => router.navigate({ pathname: '/score-area/[area]', params: { area } })}
           />
         </Card>
       )}

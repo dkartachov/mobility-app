@@ -40,11 +40,11 @@ export default function StartScreen() {
     title: 'Focus',
     subtitle: focusReady ? areas.map(scoreAreaLabel).join(' · ') : 'Take a test to find your focus areas',
     image: require('@/assets/images/focus.jpg'),
-    onPress: () => router.push('/focus'),
+    onPress: () => router.navigate('/focus'),
     // Without a test there's nothing to focus on yet, so it opens the routine's screen to explain.
     onStart: focusReady
       ? (minutes: number) =>
-          router.push({
+          router.navigate({
             pathname: '/workout',
             params: { minutes, routine: 'focus', areas: areas.join(','), tests: tests.join(',') },
           })
@@ -54,8 +54,8 @@ export default function StartScreen() {
     title: 'Wind down',
     subtitle: 'Gentle stretches to end the day',
     image: require('@/assets/images/wind-down.jpg'),
-    onPress: () => router.push('/wind-down'),
-    onStart: (minutes: number) => router.push({ pathname: '/workout', params: { minutes, routine: 'wind-down' } }),
+    onPress: () => router.navigate('/wind-down'),
+    onStart: (minutes: number) => router.navigate({ pathname: '/workout', params: { minutes, routine: 'wind-down' } }),
   };
   const [featured, other] = hour >= EVENING_HOUR ? [windDown, focus] : [focus, windDown];
 
@@ -85,7 +85,7 @@ export default function StartScreen() {
           title="Daily"
           subtitle="A quick guided routine"
           image={require('@/assets/images/daily.jpg')}
-          onPress={() => router.push('/daily')}
+          onPress={() => router.navigate('/daily')}
           style={styles.half}
         />
       </View>
@@ -103,7 +103,7 @@ function LibraryRow() {
     <PressableScale
       accessibilityRole="button"
       accessibilityLabel={`Library. Browse ${EXERCISES.length} exercises`}
-      onPress={() => router.push('/library')}
+      onPress={() => router.navigate('/library')}
       style={[styles.library, { backgroundColor: theme.backgroundElement }, Elevation[scheme]]}>
       <Icon name={{ ios: 'books.vertical', android: 'menu_book' }} color="tint" size={18} />
       <ThemedText themeColor="textSecondary" style={styles.libraryText}>

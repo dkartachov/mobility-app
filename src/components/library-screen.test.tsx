@@ -1,9 +1,13 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Stack } from 'expo-router';
+import { renderRouter } from 'expo-router/testing-library';
+import { Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import LibraryScreen from '@/app/library';
 import { EXERCISES } from '@/data/exercises';
 import { setExerciseRating } from '@/db/exercise-ratings';
+import { stackScreens } from '@/test-utils/router';
 import { createScreenTestDb } from '@/test-utils/sqlite';
 
 // A real database, so ratings are read back.
@@ -38,5 +42,26 @@ describe('library screen', () => {
     expect(tile(liked.name).props.accessibilityValue).toEqual({ text: 'Liked' });
     expect(tile(disliked.name).props.accessibilityValue).toEqual({ text: 'Disliked' });
     expect(tile(unrated.name).props.accessibilityValue?.text).toBeUndefined();
+  });
+
+  it('opens an exercise once, however quickly its tile is tapped twice', async () => {
+    const router = await renderRouter(
+      {
+        _layout: () => (
+          <SafeAreaProvider initialMetrics={metrics}>
+            <Stack />
+          </SafeAreaProvider>
+        ),
+        library: LibraryScreen,
+        'exercise/[id]': () => <Text>Exercise</Text>,
+      },
+      { initialUrl: '/library' }
+    );
+
+    const tile = screen.getByRole('button', { name: new RegExp(`^${EXERCISES[0].name} (Active|Passive)`) });
+    await fireEvent.press(tile);
+    await fireEvent.press(tile);
+
+    expect(stackScreens(router)).toEqual(['library', 'exercise/[id]']);
   });
 });

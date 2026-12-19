@@ -69,7 +69,7 @@ export default function SettingsScreen() {
               subtitle={summarizeBackup(backupState)}
               icon={{ ios: 'person.fill', android: 'person' }}
               opens
-              onPress={() => router.push('/account')}
+              onPress={() => router.navigate('/account')}
             />
           </SettingsGroup>
         )}
@@ -106,7 +106,7 @@ export default function SettingsScreen() {
               subtitle={reminders && summarizeReminders(reminders)}
               icon={{ ios: 'bell.fill', android: 'notifications' }}
               opens
-              onPress={() => router.push('/reminders')}
+              onPress={() => router.navigate('/reminders')}
             />
           </SettingsGroup>
         </SettingsSection>
@@ -140,14 +140,14 @@ export default function SettingsScreen() {
                 title="Send feedback"
                 icon={{ ios: 'bubble.left.fill', android: 'chat_bubble' }}
                 opens
-                onPress={() => router.push('/feedback')}
+                onPress={() => router.navigate('/feedback')}
               />
             )}
             <SettingsRow
               title="Privacy policy"
               icon={{ ios: 'hand.raised.fill', android: 'shield' }}
               opens
-              onPress={() => router.push('/privacy-policy')}
+              onPress={() => router.navigate('/privacy-policy')}
             />
           </SettingsGroup>
         </SettingsSection>
@@ -159,7 +159,7 @@ export default function SettingsScreen() {
               icon={{ ios: 'repeat', android: 'repeat' }}
               value={summarizeSets(setsPreference)}
               opens
-              onPress={() => router.push('/sets')}
+              onPress={() => router.navigate('/sets')}
             />
           </SettingsGroup>
         </SettingsSection>
@@ -171,7 +171,7 @@ export default function SettingsScreen() {
                 title="Developer tools"
                 icon={{ ios: 'hammer.fill', android: 'build' }}
                 opens
-                onPress={() => router.push('/developer')}
+                onPress={() => router.navigate('/developer')}
               />
             </SettingsGroup>
           </SettingsSection>

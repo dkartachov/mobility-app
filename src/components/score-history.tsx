@@ -103,7 +103,7 @@ export function ScoreHistory({ tests }: { tests: PastTest[] }) {
           <PressableScale
             accessibilityRole="button"
             accessibilityLabel={`See all ${tests.length} tests`}
-            onPress={() => router.push('/test-history')}
+            onPress={() => router.navigate('/test-history')}
             style={styles.row}>
             <ThemedText type="smallBold" themeColor="tint" style={styles.rowDate}>
               See all {tests.length} tests
@@ -179,7 +179,7 @@ function TestRow({ test, series }: { test: PastTest; series: Series }) {
         change ? `, ${changeLabel(change, 'points')}` : ''
       }`}
       accessibilityHint="Opens this test's breakdown"
-      onPress={() => router.push({ pathname: '/past-test/[id]', params: { id: test.id } })}
+      onPress={() => router.navigate({ pathname: '/past-test/[id]', params: { id: test.id } })}
       style={styles.row}>
       <ThemedText type="smallBold" style={styles.rowDate}>
         {formatShortDate(test.date)}

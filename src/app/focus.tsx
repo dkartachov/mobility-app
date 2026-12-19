@@ -39,7 +39,7 @@ export default function FocusScreen() {
               <ThemedText type="small" themeColor="textSecondary">
                 Take a flexibility test to find the areas this routine works on.
               </ThemedText>
-              <Button title="Take test" variant="secondary" onPress={() => router.push('/mobility-test')} />
+              <Button title="Take test" variant="secondary" onPress={() => router.navigate('/mobility-test')} />
             </Card>
           ) : (
             score && (
@@ -63,7 +63,7 @@ export default function FocusScreen() {
           title={areas.length === 0 ? 'Take a test first' : minutes === null ? 'Pick a time' : `Start ${minutes} min routine`}
           disabled={minutes === null || areas.length === 0}
           onPress={() =>
-            router.push({
+            router.navigate({
               pathname: '/workout',
               params: { minutes: minutes ?? DAILY_MINUTES[0], routine: 'focus', areas: areas.join(','), tests: tests.join(',') },
             })

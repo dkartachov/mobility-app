@@ -13,10 +13,10 @@ import { createTestDb } from '@/test-utils/sqlite';
 import { promptForReminderIfDue } from './reminder-prompt';
 
 const mockShowDialog = jest.fn<void, [DialogOptions]>();
-const mockPush = jest.fn();
+const mockNavigate = jest.fn();
 
 jest.mock('@/components/dialog', () => ({ showDialog: (options: DialogOptions) => mockShowDialog(options) }));
-jest.mock('expo-router', () => ({ router: { push: (...args: unknown[]) => mockPush(...args) } }));
+jest.mock('expo-router', () => ({ router: { navigate: (...args: unknown[]) => mockNavigate(...args) } }));
 
 describe('promptForReminderIfDue', () => {
   let db: SQLiteDatabase;
@@ -59,7 +59,7 @@ describe('promptForReminderIfDue', () => {
   it('accepting opens the reminders section of Settings and snoozes', async () => {
     action(await prompt(), 'Set a reminder').onPress();
 
-    expect(mockPush).toHaveBeenCalledWith('/reminders');
+    expect(mockNavigate).toHaveBeenCalledWith('/reminders');
     await expectSnoozed();
   });
 
