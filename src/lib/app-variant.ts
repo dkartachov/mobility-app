@@ -7,7 +7,7 @@ import * as Application from 'expo-application';
 export const IS_DEV_VARIANT = Application.applicationId === 'com.hogos.plie.dev';
 
 /**
- * Whether the Developer section in Settings and its switches are available: in the development
+ * Whether the Developer screen (Settings, Developer tools) and its switches are available: in the development
  * build, whether its code comes from the dev server or an EAS update, and in anything running from
  * the dev server.
  */

@@ -98,6 +98,7 @@ function RootNavigator() {
           <Stack.Protected guard={unlocked}>
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen name="daily" />
+            <Stack.Screen name="developer" />
             <Stack.Screen name="edit-profile" options={{ presentation: 'modal' }} />
             <Stack.Screen name="exercise/[id]" />
             <Stack.Screen name="exercise-sets" />

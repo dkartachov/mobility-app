@@ -2,7 +2,6 @@ import { router } from 'expo-router';
 import { StyleSheet, Switch } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { DevTools } from '@/components/dev-tools';
 import { showDialog } from '@/components/dialog';
 import { PageHeader } from '@/components/page-header';
 import { ScrollView } from '@/components/scroll-view';
@@ -165,7 +164,18 @@ export default function SettingsScreen() {
           </SettingsGroup>
         </SettingsSection>
 
-        {DEV_TOOLS_ENABLED && <DevTools />}
+        {DEV_TOOLS_ENABLED && (
+          <SettingsSection title="Developer">
+            <SettingsGroup>
+              <SettingsRow
+                title="Developer tools"
+                icon={{ ios: 'hammer.fill', android: 'build' }}
+                opens
+                onPress={() => router.push('/developer')}
+              />
+            </SettingsGroup>
+          </SettingsSection>
+        )}
       </ScrollView>
     </ThemedView>
   );

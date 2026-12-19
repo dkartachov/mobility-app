@@ -1,6 +1,6 @@
 /**
- * Development-only helpers for faking data. Only reachable from the Developer section in
- * Settings, which renders behind `DEV_TOOLS_ENABLED`.
+ * Development-only helpers for faking data. Only reachable from the Developer screen, which
+ * renders behind `DEV_TOOLS_ENABLED`.
  */
 import type { SQLiteDatabase } from 'expo-sqlite';
 

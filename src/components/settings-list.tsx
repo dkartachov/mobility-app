@@ -59,7 +59,8 @@ type SettingsRowProps = {
   onPress?: () => void;
   /** Shows a chevron: the row opens another screen. */
   opens?: boolean;
-  tone?: Extract<ThemeColor, 'text' | 'danger'>;
+  /** The title's color: tint for a row that does something right away, danger for one that deletes. */
+  tone?: Extract<ThemeColor, 'text' | 'tint' | 'danger'>;
   loading?: boolean;
   disabled?: boolean;
   /** A control on the right, such as a `Switch` or `SegmentedControl`. */
