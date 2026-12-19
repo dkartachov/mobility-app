@@ -1,4 +1,4 @@
-import { Children, Fragment, type ReactNode } from 'react';
+import { Children, Fragment, isValidElement, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { Radius, Spacing, type ThemeColor } from '@/constants/theme';
@@ -14,12 +14,12 @@ type IconName = Parameters<typeof Icon>[0]['name'];
 
 const ROW_ICON_SIZE = 28;
 
-/** A small uppercase heading over a group of settings, with an optional line under it. */
+/** A small heading over a group of settings, with an optional line under it. */
 export function SettingsSection({ title, footer, children }: { title?: string; footer?: string; children: ReactNode }) {
   return (
     <View style={styles.section}>
       {title && (
-        <ThemedText type="eyebrow" themeColor="textSecondary" accessibilityRole="header">
+        <ThemedText type="smallBold" themeColor="textSecondary" accessibilityRole="header" style={styles.sectionTitle}>
           {title}
         </ThemedText>
       )}
@@ -36,13 +36,24 @@ export function SettingsSection({ title, footer, children }: { title?: string; f
 /** One card of settings rows, with a line between each. Children left out with `&&` don't count. */
 export function SettingsGroup({ children }: { children: ReactNode }) {
   const theme = useTheme();
+  const rows = Children.toArray(children);
+  // Lines start where the text does, not under the icons.
+  const hasIcons = rows.some((row) => isValidElement<{ icon?: unknown }>(row) && row.props.icon);
   return (
     <Card style={styles.group}>
       {/* Clips pressed rows to the rounded corners. Not on the card itself: on iOS that would clip its shadow too. */}
       <View style={styles.groupClip}>
-        {Children.toArray(children).map((child, index) => (
+        {rows.map((child, index) => (
           <Fragment key={index}>
-            {index > 0 && <View style={[styles.divider, { backgroundColor: theme.border }]} />}
+            {index > 0 && (
+              <View
+                style={[
+                  styles.divider,
+                  { backgroundColor: theme.border },
+                  hasIcons && { marginLeft: Spacing.three + ROW_ICON_SIZE + Spacing.twoAndHalf },
+                ]}
+              />
+            )}
             {child}
           </Fragment>
         ))}
@@ -197,6 +208,9 @@ export function SegmentedControl<T extends string | number>({
 const styles = StyleSheet.create({
   section: {
     gap: Spacing.two,
+  },
+  sectionTitle: {
+    paddingHorizontal: Spacing.one,
   },
   footer: {
     paddingHorizontal: Spacing.one,

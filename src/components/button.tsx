@@ -31,13 +31,13 @@ export function Button({ title, onPress, variant = 'primary', disabled, loading 
         isPrimary && { boxShadow: `0 6px 16px ${theme.tint}40` },
         variant === 'destructive' && { backgroundColor: theme.backgroundElement, borderColor: theme.danger },
         variant === 'destructive' && styles.outlined,
-        disabled && styles.dimmed,
+        disabled && { backgroundColor: theme.backgroundSelected, boxShadow: 'none' },
       ]}>
       <View style={styles.content}>
         {loading ? (
           <ActivityIndicator color={theme[textColor]} />
         ) : (
-          <ThemedText type="smallBold" themeColor={textColor} style={styles.label}>
+          <ThemedText type="smallBold" themeColor={disabled ? 'textSecondary' : textColor} style={styles.label}>
             {title}
           </ThemedText>
         )}
@@ -67,8 +67,5 @@ const styles = StyleSheet.create({
     // pixels short, which wraps the last word onto a line the button has no room for.
     alignSelf: 'stretch',
     textAlign: 'center',
-  },
-  dimmed: {
-    opacity: 0.5,
   },
 });
