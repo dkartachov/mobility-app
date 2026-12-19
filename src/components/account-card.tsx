@@ -1,18 +1,16 @@
 import { reloadAppAsync } from 'expo';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
 
-import { Button } from '@/components/button';
-import { Card } from '@/components/card';
 import { showDialog } from '@/components/dialog';
-import { IconBadge } from '@/components/icon-badge';
-import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { SettingsGroup, SettingsRow } from '@/components/settings-list';
 import { useAuthState } from '@/lib/auth';
 import { deleteAccount, signOutAndErase } from '@/lib/backup';
 
-/** The Settings card for the signed-in account. Render it only in builds with backups. */
+/**
+ * The signed-in account on the Account & backup screen: who is signed in, signing out and deleting
+ * the account. Render it only in builds with backups.
+ */
 export function AccountCard() {
   const db = useSQLiteContext();
   const { email } = useAuthState();
@@ -65,25 +63,21 @@ export function AccountCard() {
   };
 
   return (
-    <Card style={styles.card}>
-      <View style={styles.rowTitle}>
-        <IconBadge name={{ ios: 'person.fill', android: 'person' }} size={32} />
-        <ThemedText type="smallBold">Account</ThemedText>
-      </View>
-      {email && <ThemedText themeColor="textSecondary">Signed in as {email}.</ThemedText>}
-      <Button title="Sign out" variant="secondary" onPress={confirmSignOut} loading={signingOut} />
-      <Button title="Delete account" variant="destructive" onPress={confirmDeleteAccount} loading={deletingAccount} />
-    </Card>
+    <SettingsGroup>
+      {email && <SettingsRow title={email} subtitle="Signed in" icon={{ ios: 'person.fill', android: 'person' }} />}
+      <SettingsRow
+        title="Sign out"
+        onPress={confirmSignOut}
+        loading={signingOut}
+        disabled={deletingAccount}
+      />
+      <SettingsRow
+        title="Delete account"
+        tone="danger"
+        onPress={confirmDeleteAccount}
+        loading={deletingAccount}
+        disabled={signingOut}
+      />
+    </SettingsGroup>
   );
 }
-
-const styles = StyleSheet.create({
-  card: {
-    gap: Spacing.three,
-  },
-  rowTitle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.twoAndHalf,
-  },
-});

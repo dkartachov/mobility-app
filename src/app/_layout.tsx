@@ -98,6 +98,7 @@ function RootNavigator() {
           <Stack.Protected guard={unlocked}>
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen name="daily" />
+            <Stack.Screen name="developer" />
             <Stack.Screen name="edit-profile" options={{ presentation: 'modal' }} />
             <Stack.Screen name="exercise/[id]" />
             <Stack.Screen name="exercise-sets" />
@@ -116,6 +117,9 @@ function RootNavigator() {
             <Stack.Screen name="score-area/[area]" />
             <Stack.Screen name="score-info" options={{ presentation: 'modal' }} />
             <Stack.Screen name="settings" />
+            <Stack.Screen name="account" />
+            <Stack.Screen name="reminders" />
+            <Stack.Screen name="sets" />
             <Stack.Screen name="test-history" />
             <Stack.Screen name="sign-in" />
             <Stack.Screen name="training-days" />

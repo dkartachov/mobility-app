@@ -151,7 +151,7 @@ describe('UpdatePrompt', () => {
     expect(screen.getByText('Update ready')).toBeTruthy();
   });
 
-  it.each(['/workout', '/mobility-test', '/edit-profile', '/new-goal', '/settings'] as const)(
+  it.each(['/workout', '/mobility-test', '/edit-profile', '/new-goal', '/account'] as const)(
     'holds the prompt on %s until it closes',
     async (pathname) => {
       await renderRouter(routes, { initialUrl: '/' });

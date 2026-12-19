@@ -22,7 +22,8 @@ describe('AccountCard', () => {
 
   it('shows who is signed in', async () => {
     await render(<AccountCard />);
-    expect(screen.getByText('Signed in as me@example.com.')).toBeTruthy();
+    expect(screen.getByText('me@example.com')).toBeTruthy();
+    expect(screen.getByText('Signed in')).toBeTruthy();
   });
 
   it('does nothing until confirmed', async () => {
