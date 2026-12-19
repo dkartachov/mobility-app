@@ -173,7 +173,7 @@ export default function MobilityTestScreen() {
   const reportTest = () => {
     const { test, side } = TEST_STEPS[index];
     const value = values[index];
-    router.push({
+    router.navigate({
       pathname: '/feedback',
       params: {
         testId: test.id,
@@ -280,7 +280,7 @@ function Warmup({ onComplete }: { onComplete: () => void }) {
       onBack={() => router.back()}
       onReport={
         canSendFeedback
-          ? (exercise) => router.push({
+          ? (exercise) => router.navigate({
               pathname: '/feedback',
               params: { exerciseId: exercise.id, exerciseName: exercise.name },
             })

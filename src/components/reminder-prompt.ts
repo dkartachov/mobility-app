@@ -19,7 +19,7 @@ export async function promptForReminderIfDue(db: SQLiteDatabase) {
         variant: 'primary',
         onPress: () => {
           snoozeReminderPrompt();
-          router.push({ pathname: '/settings', params: { section: 'reminders' } });
+          router.navigate({ pathname: '/settings', params: { section: 'reminders' } });
         },
       },
       { label: 'Later', variant: 'secondary', onPress: snoozeReminderPrompt },

@@ -188,7 +188,7 @@ export default function WorkoutScreen() {
           onBack={() => router.back()}
           onReport={
             canSendFeedback
-              ? (exercise) => router.push({
+              ? (exercise) => router.navigate({
                   pathname: '/feedback',
                   params: { exerciseId: exercise.id, exerciseName: exercise.name },
                 })
@@ -235,7 +235,7 @@ function WorkoutSummary({ fromSeconds, toSeconds, onLeave }: WorkoutSummaryProps
   const onBarFilled = () => {
     if (stopsAtMilestone) {
       celebrating.current = true;
-      router.push({ pathname: '/milestone-reached', params: { hours: reached } });
+      router.navigate({ pathname: '/milestone-reached', params: { hours: reached } });
     } else {
       setFilled(true);
     }

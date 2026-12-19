@@ -52,7 +52,7 @@ export default function WindDownScreen() {
           title={minutes === null ? 'Pick a time' : `Start ${minutes} min routine`}
           disabled={minutes === null}
           onPress={() =>
-            router.push({ pathname: '/workout', params: { minutes: minutes ?? DAILY_MINUTES[0], routine: 'wind-down' } })
+            router.navigate({ pathname: '/workout', params: { minutes: minutes ?? DAILY_MINUTES[0], routine: 'wind-down' } })
           }
         />
       </View>

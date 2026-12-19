@@ -96,7 +96,7 @@ export default function DailyScreen() {
         <Button
           title={startTitle(minutes, hasPosition, hasType)}
           disabled={minutes === null || !hasPosition || !hasType}
-          onPress={() => router.push({ pathname: '/workout', params: { minutes: minutes ?? DAILY_MINUTES[0] } })}
+          onPress={() => router.navigate({ pathname: '/workout', params: { minutes: minutes ?? DAILY_MINUTES[0] } })}
         />
       </View>
     </ThemedView>

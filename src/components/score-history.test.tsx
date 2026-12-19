@@ -7,7 +7,7 @@ import { addDays, todayKey } from '@/lib/dates';
 
 import { ScoreHistory } from './score-history';
 
-jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
+jest.mock('expo-router', () => ({ router: { navigate: jest.fn() } }));
 
 const score = (overall: number, hips: number | null): MobilityScore => ({
   areas: { shoulders: overall, hips, hamstrings: overall, ankles: overall },
@@ -45,7 +45,7 @@ describe('ScoreHistory', () => {
 
     expect(screen.getAllByLabelText(/^October 1, 2026: 72, \+12 points$/)).toHaveLength(2);
     await fireEvent.press(screen.getAllByLabelText(/^September 1, 2026: 60$/)[0]);
-    expect(router.push).toHaveBeenCalledWith({ pathname: '/past-test/[id]', params: { id: 1 } });
+    expect(router.navigate).toHaveBeenCalledWith({ pathname: '/past-test/[id]', params: { id: 1 } });
   });
 
   it("charts an area's score, leaving out tests without one", async () => {
@@ -99,6 +99,6 @@ describe('ScoreHistory over a long time', () => {
     expect(screen.getAllByLabelText(/^\w+ \d+, \d{4}: 50$/)).toHaveLength(2);
     expect(screen.queryByLabelText(/: 55$/)).toBeNull();
     await fireEvent.press(screen.getByLabelText('See all 24 tests'));
-    expect(router.push).toHaveBeenCalledWith('/test-history');
+    expect(router.navigate).toHaveBeenCalledWith('/test-history');
   });
 });

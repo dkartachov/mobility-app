@@ -51,7 +51,7 @@ export function ExerciseTile({
       delayLongPress={FIND_EGG_MS}
       onLongPress={exercise.easterEgg ? onFindEgg : undefined}
       onPress={() =>
-        router.push({
+        router.navigate({
           pathname: '/exercise/[id]',
           params: {
             id: exercise.id,

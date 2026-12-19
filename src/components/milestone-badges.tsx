@@ -406,7 +406,7 @@ function MilestoneBadge({ hours, reached }: { hours: number; reached: boolean })
     <PressableScale
       accessibilityRole="button"
       accessibilityLabel={`${label}, reached`}
-      onPress={() => router.push({ pathname: '/milestone-badge', params: { hours } })}
+      onPress={() => router.navigate({ pathname: '/milestone-badge', params: { hours } })}
       pressedScale={0.92}
       style={styles.badge}>
       <BadgeShape hours={hours} size={BADGE_SIZE} still />

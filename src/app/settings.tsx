@@ -213,9 +213,9 @@ export default function SettingsScreen() {
           </ThemedText>
           <Card style={styles.card}>
             {canSendFeedback && (
-              <Button title="Send feedback" variant="secondary" onPress={() => router.push('/feedback')} />
+              <Button title="Send feedback" variant="secondary" onPress={() => router.navigate('/feedback')} />
             )}
-            <Button title="Privacy policy" variant="secondary" onPress={() => router.push('/privacy-policy')} />
+            <Button title="Privacy policy" variant="secondary" onPress={() => router.navigate('/privacy-policy')} />
           </Card>
         </View>
 
@@ -298,7 +298,7 @@ export default function SettingsScreen() {
                 <ThemedText type="small" themeColor="textSecondary">
                   {`${exercisesInSets} of ${EXERCISES.length} exercises are done in sets, the rest as one 1-minute hold`}
                 </ThemedText>
-                <Button title="Choose exercises" variant="secondary" onPress={() => router.push('/exercise-sets')} />
+                <Button title="Choose exercises" variant="secondary" onPress={() => router.navigate('/exercise-sets')} />
               </View>
             )}
           </Card>

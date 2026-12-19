@@ -88,7 +88,7 @@ export default function DashboardScreen() {
         <PressableScale
           accessibilityRole="button"
           accessibilityLabel={`Training days. ${trainingMessage}`}
-          onPress={() => router.push('/training-days')}>
+          onPress={() => router.navigate('/training-days')}>
           <Card
             style={[
               styles.trainingCard,
@@ -116,7 +116,7 @@ export default function DashboardScreen() {
             order={1}
             label="Mobility time"
             accessibilityLabel={`Mobility time, ${formatDuration(stats.totalSeconds)}`}
-            onPress={() => router.push('/mobility-time')}
+            onPress={() => router.navigate('/mobility-time')}
             style={null}>
             <View style={styles.timeBody}>
               <ThemedText type="stat" numberOfLines={1} adjustsFontSizeToFit>
@@ -138,7 +138,7 @@ export default function DashboardScreen() {
                 ? `Focus areas, ${focus.map((area) => scoreAreaLabel(area)).join(' and ')}`
                 : 'Focus areas'
             }
-            onPress={focus.length ? () => router.push('/focus-areas') : undefined}
+            onPress={focus.length ? () => router.navigate('/focus-areas') : undefined}
             fill>
             {score === null ? (
               <ThemedText type="small" themeColor="textSecondary">
@@ -154,7 +154,7 @@ export default function DashboardScreen() {
           order={2}
           label="Score"
           accessibilityLabel={`Mobility score${score?.overall == null ? '' : ` ${Math.round(score.overall)}`}`}
-          onPress={() => router.push('/mobility-score')}>
+          onPress={() => router.navigate('/mobility-score')}>
           <View style={styles.scoreBody}>
             <ScoreRing score={score?.overall ?? null} size={ringSize} thickness={12} delayMs={ANIMATION_DELAY_MS} />
             {scoreDelta !== null && <ScoreChangePill change={scoreDelta} />}

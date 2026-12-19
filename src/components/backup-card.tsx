@@ -35,7 +35,7 @@ export function BackupCard() {
             You&apos;re using the app without an account, so your data isn&apos;t backed up. It&apos;s lost if you
             uninstall the app or lose this phone.
           </ThemedText>
-          <Button title="Sign in to back up" onPress={() => router.push('/sign-in')} />
+          <Button title="Sign in to back up" onPress={() => router.navigate('/sign-in')} />
         </>
       ) : isBackupConfigured ? (
         <BackupStatus />

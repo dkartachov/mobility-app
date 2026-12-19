@@ -55,7 +55,7 @@ export default function ProfileScreen() {
           accessibilityRole="button"
           accessibilityLabel="Settings"
           hitSlop={Spacing.two}
-          onPress={() => router.push('/settings')}
+          onPress={() => router.navigate('/settings')}
           style={[styles.settingsButton, { backgroundColor: theme.backgroundElement }]}>
           <Icon name={{ ios: 'gearshape.fill', android: 'settings' }} size={22} color="textSecondary" />
         </PressableScale>
@@ -80,7 +80,7 @@ export default function ProfileScreen() {
         </View>
 
         <View style={styles.editButton}>
-          <Button title="Edit profile" variant="secondary" onPress={() => router.push('/edit-profile')} />
+          <Button title="Edit profile" variant="secondary" onPress={() => router.navigate('/edit-profile')} />
         </View>
       </Card>
 
