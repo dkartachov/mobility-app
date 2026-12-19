@@ -1,21 +1,20 @@
-import { StyleSheet, Switch } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PageHeader } from '@/components/page-header';
 import { RemindersCard } from '@/components/reminders-card';
 import { ScrollView } from '@/components/scroll-view';
 import { SettingsGroup, SettingsRow, SettingsSection } from '@/components/settings-list';
+import { Switch } from '@/components/switch';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { RETEST_INTERVAL_DAYS } from '@/db/mobility-tests';
-import { useTheme } from '@/hooks/use-theme';
 import { requestNotificationPermission } from '@/lib/reminders';
 import { setTestRemindersEnabled, useTestRemindersEnabled } from '@/lib/test-reminder-preference';
 
 /** Exercise reminders and test reminders. Opened from Settings, and from the prompt to set a reminder. */
 export default function RemindersScreen() {
   const insets = useSafeAreaInsets();
-  const theme = useTheme();
   const testRemindersEnabled = useTestRemindersEnabled();
 
   return (
@@ -38,7 +37,6 @@ export default function RemindersScreen() {
                     setTestRemindersEnabled(next);
                     if (next) requestNotificationPermission().catch(console.warn);
                   }}
-                  trackColor={{ true: theme.tint, false: theme.backgroundSelected }}
                   accessibilityLabel="Test reminders"
                 />
               }

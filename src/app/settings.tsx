@@ -1,15 +1,15 @@
 import { router } from 'expo-router';
-import { StyleSheet, Switch } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { showDialog } from '@/components/dialog';
 import { PageHeader } from '@/components/page-header';
 import { ScrollView } from '@/components/scroll-view';
 import { SegmentedControl, SettingsGroup, SettingsRow, SettingsSection } from '@/components/settings-list';
+import { Switch } from '@/components/switch';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useReminders } from '@/db/reminders';
-import { useTheme } from '@/hooks/use-theme';
 import { DEV_TOOLS_ENABLED } from '@/lib/app-variant';
 import { isBackupConfigured, useBackupState } from '@/lib/backup';
 import { useCanSendFeedback } from '@/lib/feedback';
@@ -43,7 +43,6 @@ const TIMEOUT_OPTIONS = TIMEOUT_SECONDS_OPTIONS.map((seconds) => ({ value: secon
  */
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
-  const theme = useTheme();
   const themePreference = useThemePreference();
   const timeoutSeconds = useTimeoutSeconds();
   const soundEffectsEnabled = useSoundEffectsEnabled();
@@ -96,7 +95,6 @@ export default function SettingsScreen() {
                 <Switch
                   value={soundEffectsEnabled}
                   onValueChange={setSoundEffectsEnabled}
-                  trackColor={{ true: theme.tint, false: theme.backgroundSelected }}
                   accessibilityLabel="Sound effects"
                 />
               }

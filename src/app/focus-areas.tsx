@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
-import { ExerciseTile } from '@/components/exercise-tile';
+import { EXERCISE_GRID_GAP, ExerciseTile } from '@/components/exercise-tile';
 import { PageHeader } from '@/components/page-header';
 import { ScrollView } from '@/components/scroll-view';
 import { SectionHeader } from '@/components/section-header';
@@ -120,9 +120,11 @@ function FocusArea({ area, score, weakest }: { area: ScoreArea; score: MobilityS
           <ThemedText type="eyebrow" themeColor="textSecondary" accessibilityRole="header" style={styles.exercisesLabel}>
             Exercises for {weakest!.name.toLowerCase()}
           </ThemedText>
-          {exercises.map((exercise) => (
-            <ExerciseTile key={exercise.id} exercise={exercise} list={exercises} rating={ratings[exercise.id]} />
-          ))}
+          <View style={styles.grid}>
+            {exercises.map((exercise) => (
+              <ExerciseTile key={exercise.id} exercise={exercise} list={exercises} rating={ratings[exercise.id]} />
+            ))}
+          </View>
         </>
       )}
     </View>
@@ -202,6 +204,12 @@ const styles = StyleSheet.create({
   },
   exercisesLabel: {
     marginTop: Spacing.two,
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: EXERCISE_GRID_GAP,
+    rowGap: Spacing.four,
   },
   movement: {
     gap: Spacing.two,
