@@ -10,7 +10,7 @@ import { ThemedText } from './themed-text';
 type PageHeaderProps = {
   title: string;
   subtitle?: string;
-  /** Small uppercase line above the title. */
+  /** Small line above the title. */
   eyebrow?: string;
   eyebrowColor?: ThemeColor;
   /** Shown to the right of the title, e.g. an icon button. */

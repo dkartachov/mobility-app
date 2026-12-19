@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
-import { ExerciseTile } from '@/components/exercise-tile';
+import { EXERCISE_GRID_GAP, ExerciseTile } from '@/components/exercise-tile';
 import { TextField } from '@/components/field';
 import { Icon } from '@/components/icon';
 import { PageHeader } from '@/components/page-header';
@@ -85,6 +85,8 @@ export default function LibraryScreen() {
     <FlatList
       data={results}
       keyExtractor={(exercise) => exercise.id}
+      numColumns={2}
+      columnWrapperStyle={styles.column}
       style={{ backgroundColor: theme.background }}
       contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.four }]}
       keyboardShouldPersistTaps="handled"
@@ -164,7 +166,10 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: Spacing.screen,
     paddingVertical: Spacing.three,
-    gap: Spacing.three,
+    gap: Spacing.four,
+  },
+  column: {
+    gap: EXERCISE_GRID_GAP,
   },
   header: {
     gap: Spacing.three,

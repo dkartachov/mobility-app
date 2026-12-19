@@ -2,12 +2,13 @@ import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/d
 import * as Notifications from 'expo-notifications';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { AppState, Linking, Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
+import { AppState, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Icon } from '@/components/icon';
 import { PressableScale } from '@/components/pressable-scale';
+import { Switch } from '@/components/switch';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import {
@@ -42,6 +43,7 @@ const WEEKDAY_NAMES: Record<Weekday, string> = {
 export function RemindersCard() {
   const db = useSQLiteContext();
   const reminders = useReminders();
+  const theme = useTheme();
   const [permission, setPermission] = useState<Notifications.NotificationPermissionsStatus>();
   const [iosPickerId, setIosPickerId] = useState<number>();
 
@@ -110,7 +112,22 @@ export function RemindersCard() {
           onToggleIosPicker={() => setIosPickerId(iosPickerId === reminder.id ? undefined : reminder.id)}
         />
       ))}
-      <Button title="Add reminder" variant="secondary" onPress={add} />
+      {/* Reaches down over the card's padding, so a tap just under it still counts. */}
+      <Pressable
+        accessibilityRole="button"
+        hitSlop={{ bottom: Spacing.three }}
+        onPress={add}
+        style={({ pressed }) => [
+          styles.addRow,
+          // A line under whatever is above: the hint, the permission warning or the last reminder.
+          reminders !== undefined && [styles.divided, { borderTopColor: theme.border }],
+          pressed && { opacity: 0.6 },
+        ]}>
+        <Icon name={{ ios: 'plus.circle.fill', android: 'add_circle' }} color="tint" size={24} />
+        <ThemedText themeColor="tint" style={styles.addText}>
+          Add reminder
+        </ThemedText>
+      </Pressable>
     </Card>
   );
 }
@@ -173,7 +190,6 @@ function ReminderRow({ reminder, divided, onChange, onEnable, onDelete, iosPicke
             onChange({ ...reminder, enabled: next });
             if (next) onEnable();
           }}
-          trackColor={{ true: theme.tint, false: theme.backgroundSelected }}
           accessibilityLabel={`${time} reminder`}
         />
       </View>
@@ -215,6 +231,16 @@ function ReminderRow({ reminder, divided, onChange, onEnable, onDelete, iosPicke
 }
 
 const styles = StyleSheet.create({
+  addRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.twoAndHalf,
+    // Material's minimum touch target.
+    minHeight: 48,
+  },
+  addText: {
+    fontWeight: 700,
+  },
   card: {
     gap: Spacing.three,
   },

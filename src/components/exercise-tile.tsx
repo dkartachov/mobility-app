@@ -1,16 +1,14 @@
 import { router } from 'expo-router';
 import { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
-import { Radius, Spacing } from '@/constants/theme';
+import { Fonts, Radius, Spacing } from '@/constants/theme';
 import type { Exercise } from '@/data/exercises';
 import type { ExerciseRating } from '@/db/exercise-ratings';
 
-import { Card } from './card';
 import { ExercisePhoto } from './exercise-photo';
 import { Icon } from './icon';
-import { Pill } from './pill';
 import { PressableScale } from './pressable-scale';
 import { ThemedText } from './themed-text';
 
@@ -18,8 +16,11 @@ import { ThemedText } from './themed-text';
 const FLIP = { damping: 14, stiffness: 120, mass: 1 } as const;
 /** How long the tile has to be held to find an easter egg: longer than a long-press, like a pat. */
 const FIND_EGG_MS = 1200;
+/** Space between tiles side by side in a grid. */
+export const EXERCISE_GRID_GAP = Spacing.three;
 
 /**
+ * A tile in a two-column grid: the exercise's photo, with its name and tags under it.
  * Opens the exercise, and lets you swipe on through the rest of the list it was picked from.
  * `eggs` are the exercises whose easter egg has been found: this one's photo is turned over to show
  * it, and the exercise screen shows it in place of the animation. Holding the tile calls `onFindEgg`.
@@ -43,9 +44,13 @@ export function ExerciseTile({
     (tag): tag is string => Boolean(tag)
   );
   const found = Boolean(exercise.easterEgg && eggs?.has(exercise.id));
+  // Half the screen's width inside its padding, so an odd tile out at the end stays half width.
+  const { width } = useWindowDimensions();
+  const tileWidth = (width - Spacing.screen * 2 - EXERCISE_GRID_GAP) / 2;
 
   return (
     <PressableScale
+      style={{ width: tileWidth }}
       accessibilityRole="button"
       accessibilityValue={rating ? { text: rating === 'like' ? 'Liked' : 'Disliked' } : undefined}
       delayLongPress={FIND_EGG_MS}
@@ -60,16 +65,16 @@ export function ExerciseTile({
           },
         })
       }>
-      <Card style={styles.tile}>
+      <View style={styles.tile}>
         <TilePhoto exercise={exercise} found={found} />
         <View style={styles.text}>
-          <ThemedText type="subtitle" numberOfLines={2}>
+          <ThemedText type="smallBold" numberOfLines={2} style={styles.name}>
             {exercise.name}
           </ThemedText>
           <View style={styles.tags}>
-            {tags.map((tag) => (
-              <Pill key={tag} label={tag} size="small" />
-            ))}
+            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={styles.meta}>
+              {tags.join(' · ')}
+            </ThemedText>
             {rating && (
               <Icon
                 name={
@@ -78,13 +83,12 @@ export function ExerciseTile({
                     : { ios: 'hand.thumbsdown.fill', android: 'thumb_down' }
                 }
                 color={rating === 'like' ? 'tint' : 'textSecondary'}
-                size={16}
+                size={14}
               />
             )}
           </View>
         </View>
-        <Icon name={{ ios: 'chevron.right', android: 'chevron_right' }} color="textSecondary" size={16} />
-      </Card>
+      </View>
     </PressableScale>
   );
 }
@@ -118,31 +122,38 @@ function TilePhoto({ exercise, found }: { exercise: Exercise; found: boolean }) 
 
 const styles = StyleSheet.create({
   tile: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.three,
-    padding: Spacing.two,
-    paddingRight: Spacing.three,
+    gap: Spacing.two,
   },
   photo: {
-    width: 80,
-    height: 80,
-    borderRadius: Radius.medium + 2,
+    width: '100%',
+    aspectRatio: 1,
+    borderRadius: Radius.large,
+    borderCurve: 'continuous',
   },
   side: {
     position: 'absolute',
     top: 0,
     left: 0,
+    right: 0,
     backfaceVisibility: 'hidden',
   },
   text: {
-    flex: 1,
-    gap: Spacing.one + Spacing.half,
+    gap: Spacing.half,
+    paddingHorizontal: Spacing.one,
+  },
+  name: {
+    fontFamily: Fonts.display,
+    fontSize: 16,
+    lineHeight: 20,
   },
   tags: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
-    gap: Spacing.one + Spacing.half,
+    gap: Spacing.one,
+  },
+  meta: {
+    flexShrink: 1,
+    fontSize: 13,
+    lineHeight: 18,
   },
 });

@@ -18,7 +18,7 @@ type PillProps = {
   label: string;
   /** `accent` for the current state or good news, `danger` for a drop. */
   tone?: Tone;
-  /** `tag` is a small uppercase label; `value` is a number or short phrase in bold. */
+  /** `tag` is a small bold label; `value` is a number or short phrase in bold. */
   kind?: 'tag' | 'value';
   /** `small` fits beside a list item's photo. */
   size?: 'small' | 'regular';
@@ -94,8 +94,8 @@ const styles = StyleSheet.create({
   },
   // A little smaller than a regular eyebrow, to fit beside a photo, but not so small it's hard to read.
   smallText: {
-    fontSize: 11,
+    fontSize: 12,
     lineHeight: 16,
-    letterSpacing: 0.6,
+    letterSpacing: 0,
   },
 });

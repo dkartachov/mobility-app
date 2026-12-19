@@ -52,12 +52,11 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
     fontVariant: ['tabular-nums'],
   },
-  /** Small uppercase label above a title or a group. */
+  /** Small bold label above a title or a group, in sentence case. */
   eyebrow: {
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 13,
+    lineHeight: 18,
     fontWeight: 700,
-    letterSpacing: 1,
-    textTransform: 'uppercase',
+    letterSpacing: 0.1,
   },
 });

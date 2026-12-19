@@ -1,14 +1,14 @@
 import { router } from 'expo-router';
-import { StyleSheet, Switch } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PageHeader } from '@/components/page-header';
 import { ScrollView } from '@/components/scroll-view';
 import { SegmentedControl, SettingsGroup, SettingsRow, SettingsSection } from '@/components/settings-list';
+import { Switch } from '@/components/switch';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { EXERCISES } from '@/data/exercises';
-import { useTheme } from '@/hooks/use-theme';
 import {
   isDoneInSets,
   SET_COUNT_OPTIONS,
@@ -32,7 +32,6 @@ const REST_OPTIONS = SET_REST_SECONDS_OPTIONS.map((seconds) => ({ value: seconds
  */
 export default function SetsScreen() {
   const insets = useSafeAreaInsets();
-  const theme = useTheme();
   const { enabled, setCount, setSeconds, setRestSeconds, exerciseSets } = useSetsPreference();
   const inSets = EXERCISES.filter((exercise) => isDoneInSets(exercise, exerciseSets)).length;
 
@@ -47,7 +46,6 @@ export default function SetsScreen() {
               <Switch
                 value={enabled}
                 onValueChange={setSetsEnabled}
-                trackColor={{ true: theme.tint, false: theme.backgroundSelected }}
                 accessibilityLabel="Do exercises in sets"
               />
             }
@@ -99,7 +97,6 @@ export default function SetsScreen() {
           <SettingsGroup>
             <SettingsRow
               title="Exercises in sets"
-              icon={{ ios: 'list.bullet', android: 'list' }}
               value={`${inSets} of ${EXERCISES.length}`}
               disabled={!enabled}
               opens

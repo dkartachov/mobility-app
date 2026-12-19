@@ -10,7 +10,7 @@ import { ScrollView } from './scroll-view';
 type ScreenProps = {
   title: string;
   subtitle?: string;
-  /** Small uppercase line above the title, e.g. today's date. */
+  /** Small line above the title, e.g. today's date. */
   eyebrow?: string;
   /** Shown to the right of the title, e.g. an icon button. */
   headerAction?: ReactNode;

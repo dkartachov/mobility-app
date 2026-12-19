@@ -1,8 +1,8 @@
 import { useSQLiteContext, type SQLiteDatabase } from 'expo-sqlite';
-import { Switch } from 'react-native';
 
 import { showDialog } from '@/components/dialog';
 import { SettingsGroup, SettingsRow, SettingsSection } from '@/components/settings-list';
+import { Switch } from '@/components/switch';
 import {
   addDevMobilityTest,
   addDevMobilityTestResults,
@@ -18,7 +18,6 @@ import {
 import { RETEST_INTERVAL_DAYS } from '@/db/mobility-tests';
 import { resetAllData } from '@/db/reset';
 import { useStats } from '@/db/sessions';
-import { useTheme } from '@/hooks/use-theme';
 import { formatDuration } from '@/lib/dates';
 import {
   setFastWorkouts,
@@ -38,7 +37,6 @@ import { FAST_BUFFER_SECONDS, FAST_STEP_SECONDS, SHORT_TIMEOUT_SECONDS } from '@
  */
 export function DevTools() {
   const db = useSQLiteContext();
-  const theme = useTheme();
   const stats = useStats();
   const fastWorkouts = useFastWorkouts();
   const shortTimeouts = useShortTimeouts();
@@ -59,7 +57,6 @@ export function DevTools() {
     <Switch
       value={value}
       onValueChange={onValueChange}
-      trackColor={{ true: theme.tint, false: theme.backgroundSelected }}
       accessibilityLabel={label}
     />
   );
