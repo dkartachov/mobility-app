@@ -221,7 +221,7 @@ export default function SettingsScreen() {
 
         <View style={styles.section}>
           <ThemedText type="eyebrow" themeColor="textSecondary" accessibilityRole="header">
-            Experimental
+            Advanced
           </ThemedText>
           <Card style={styles.card}>
             <View style={styles.rowTitle}>

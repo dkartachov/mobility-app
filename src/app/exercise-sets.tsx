@@ -18,7 +18,7 @@ import { haptic } from '@/lib/haptics';
 import { isDoneInSets, resetExerciseSets, setExerciseInSets, useSetsPreference } from '@/lib/sets-preference';
 
 /**
- * For the experimental sets setting: which exercises routines do in sets, ticked, and which as one
+ * For the sets setting (Settings, Advanced): which exercises routines do in sets, ticked, and which as one
  * 1-minute hold. Every exercise A to Z, with a search, the ones changed from their default marked,
  * and a way back to the defaults. Opened from Settings.
  */

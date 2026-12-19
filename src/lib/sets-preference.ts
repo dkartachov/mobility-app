@@ -1,9 +1,9 @@
 /**
- * The experimental sets setting: whether generated routines do exercises in several sets rather
- * than one hold each, how many, how long a set is, which exercises are done in sets, and how long to
- * rest between sets of a one-sided exercise. Off unless turned on, so turning it off goes back to how
- * routines were. This is about this phone rather than your data, so it lives in the key-value store
- * and isn't part of backups.
+ * The sets setting, under Advanced in Settings: whether generated routines do exercises in several
+ * sets rather than one hold each, how many, how long a set is, which exercises are done in sets, and
+ * how long to rest between sets of a one-sided exercise. Off unless turned on, so with it off routines
+ * are one hold per exercise. This is about this phone rather than your data, so it lives in the
+ * key-value store and isn't part of backups.
  */
 import Storage from 'expo-sqlite/kv-store';
 import { useSyncExternalStore } from 'react';
@@ -43,6 +43,7 @@ export type SetsPreference = {
   setRestSeconds: number;
 };
 
+// The keys still say "experimental", from when this was an experiment, so choices made then are kept.
 const ENABLED_KEY = 'experimental.sets';
 const SECONDS_KEY = 'experimental.setSeconds';
 const COUNT_KEY = 'experimental.setCount';
