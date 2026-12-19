@@ -81,7 +81,12 @@ function parseTests(value: string | undefined) {
 
 export default function WorkoutScreen() {
   const db = useSQLiteContext();
-  const params = useLocalSearchParams<{ minutes: string; routine?: Routine; areas?: string; tests?: string }>();
+  // Kept from when the screen opened. A second Start tapped before it has slid in navigates to
+  // this same screen with new params, but the routine is built once, so the title and the time
+  // logged have to stay with the routine that's playing.
+  const [params] = useState(
+    useLocalSearchParams<{ minutes: string; routine?: Routine; areas?: string; tests?: string }>()
+  );
   const totalMinutes = parseMinutes(params.minutes);
   const routine = parseRoutine(params.routine);
   // Read once: toggling fast mode mid-workout shouldn't change the running workout.
