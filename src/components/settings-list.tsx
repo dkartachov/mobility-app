@@ -38,12 +38,15 @@ export function SettingsGroup({ children }: { children: ReactNode }) {
   const theme = useTheme();
   return (
     <Card style={styles.group}>
-      {Children.toArray(children).map((child, index) => (
-        <Fragment key={index}>
-          {index > 0 && <View style={[styles.divider, { backgroundColor: theme.border }]} />}
-          {child}
-        </Fragment>
-      ))}
+      {/* Clips pressed rows to the rounded corners. Not on the card itself: on iOS that would clip its shadow too. */}
+      <View style={styles.groupClip}>
+        {Children.toArray(children).map((child, index) => (
+          <Fragment key={index}>
+            {index > 0 && <View style={[styles.divider, { backgroundColor: theme.border }]} />}
+            {child}
+          </Fragment>
+        ))}
+      </View>
     </Card>
   );
 }
@@ -201,6 +204,10 @@ const styles = StyleSheet.create({
   group: {
     padding: 0,
     gap: 0,
+  },
+  groupClip: {
+    borderRadius: Radius.large,
+    borderCurve: 'continuous',
     overflow: 'hidden',
   },
   divider: {
