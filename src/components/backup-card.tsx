@@ -1,12 +1,11 @@
 import { reloadAppAsync } from 'expo';
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { showDialog } from '@/components/dialog';
-import { IconBadge } from '@/components/icon-badge';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { backUp, isBackupConfigured, listSnapshots, restoreSnapshot, useBackupState } from '@/lib/backup';
@@ -17,7 +16,7 @@ function errorMessage(error: unknown) {
 }
 
 /**
- * The Settings card for cloud backups, which are always on once signed in (see the login screen):
+ * The card for cloud backups on the Account & backup screen, which are always on once signed in (see the login screen):
  * the last backup, backing up now, and restoring the latest backup. Offline, a way to sign in.
  */
 export function BackupCard() {
@@ -25,10 +24,6 @@ export function BackupCard() {
 
   return (
     <Card style={styles.card}>
-      <View style={styles.rowTitle}>
-        <IconBadge name={{ ios: 'icloud.fill', android: 'cloud' }} size={32} />
-        <ThemedText type="smallBold">Cloud backup</ThemedText>
-      </View>
       {offline ? (
         <>
           <ThemedText themeColor="textSecondary">
@@ -94,10 +89,5 @@ function BackupStatus() {
 const styles = StyleSheet.create({
   card: {
     gap: Spacing.three,
-  },
-  rowTitle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.twoAndHalf,
   },
 });

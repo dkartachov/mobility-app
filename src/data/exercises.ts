@@ -138,7 +138,7 @@ export type Exercise = {
   /** With sets off: always held for 1 minute in generated workouts, never 2. */
   oneMinuteOnly?: boolean;
   /**
-   * With the sets setting on, not done in sets unless turned on for it in Settings (Choose exercises):
+   * With the sets setting on, not done in sets unless turned on for it on the exercises in sets screen:
    * one 1-minute hold (per side), whatever number and length of sets is chosen in Settings. For flows,
    * resting poses, and small joint, neck and warm-up moves, where more sets add little. Sets off
    * doesn't look at it (see `oneMinuteOnly`).

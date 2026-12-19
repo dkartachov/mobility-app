@@ -6,10 +6,10 @@ import { AppState } from 'react-native';
 import { showDialog, useDialogOpen } from './dialog';
 
 /**
- * Screens a restart shouldn't interrupt: sessions and forms have progress to lose, Settings runs
- * backup restores, and iOS can't present a dialog over the `presentation: 'modal'` ones.
+ * Screens a restart shouldn't interrupt: sessions and forms have progress to lose, Account & backup
+ * runs backup restores, and iOS can't present a dialog over the `presentation: 'modal'` ones.
  */
-const HOLD_PATHS = ['/workout', '/mobility-test', '/edit-profile', '/new-goal', '/settings'];
+const HOLD_PATHS = ['/workout', '/mobility-test', '/edit-profile', '/new-goal', '/account'];
 
 async function downloadUpdate() {
   try {

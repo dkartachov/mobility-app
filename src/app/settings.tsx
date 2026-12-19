@@ -1,43 +1,23 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useRef } from 'react';
-import { StyleSheet, Switch, View, type LayoutChangeEvent, type ScrollViewInstance } from 'react-native';
+import { router } from 'expo-router';
+import { StyleSheet, Switch } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AccountCard } from '@/components/account-card';
-import { BackupCard } from '@/components/backup-card';
-import { Button } from '@/components/button';
-import { Card } from '@/components/card';
-import { Chip } from '@/components/chip';
 import { DevTools } from '@/components/dev-tools';
 import { showDialog } from '@/components/dialog';
-import { IconBadge } from '@/components/icon-badge';
 import { PageHeader } from '@/components/page-header';
-import { RemindersCard } from '@/components/reminders-card';
 import { ScrollView } from '@/components/scroll-view';
-import { ThemedText } from '@/components/themed-text';
+import { SegmentedControl, SettingsGroup, SettingsRow, SettingsSection } from '@/components/settings-list';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
-import { EXERCISES } from '@/data/exercises';
-import { RETEST_INTERVAL_DAYS } from '@/db/mobility-tests';
+import { useReminders } from '@/db/reminders';
 import { useTheme } from '@/hooks/use-theme';
 import { DEV_TOOLS_ENABLED } from '@/lib/app-variant';
 import { isBackupConfigured, useBackupState } from '@/lib/backup';
 import { useCanSendFeedback } from '@/lib/feedback';
 import { resetInstructions } from '@/lib/instructions';
-import { requestNotificationPermission } from '@/lib/reminders';
-import {
-  isDoneInSets,
-  SET_COUNT_OPTIONS,
-  SET_REST_SECONDS_OPTIONS,
-  SET_SECONDS_OPTIONS,
-  setSetCount,
-  setSetRestSeconds,
-  setSetSeconds,
-  setSetsEnabled,
-  useSetsPreference,
-} from '@/lib/sets-preference';
+import { useSetsPreference } from '@/lib/sets-preference';
+import { summarizeBackup, summarizeReminders, summarizeSets } from '@/lib/settings-summary';
 import { setSoundEffectsEnabled, useSoundEffectsEnabled } from '@/lib/sound-preference';
-import { setTestRemindersEnabled, useTestRemindersEnabled } from '@/lib/test-reminder-preference';
 import {
   THEME_PREFERENCES,
   THEME_PREFERENCE_LABELS,
@@ -51,27 +31,27 @@ import {
   useTimeoutSeconds,
 } from '@/lib/timeout-preference';
 
+const THEME_OPTIONS = THEME_PREFERENCES.map((preference) => ({
+  value: preference,
+  label: THEME_PREFERENCE_LABELS[preference],
+}));
+const TIMEOUT_OPTIONS = TIMEOUT_SECONDS_OPTIONS.map((seconds) => ({ value: seconds, label: formatTimeoutLength(seconds) }));
+
+/**
+ * One list of rows in a few groups. Settings with a few choices are changed right here; ones with
+ * more to them (reminders, account and backup, sets) are a row that opens their own screen and
+ * says where they stand.
+ */
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
+  const theme = useTheme();
   const themePreference = useThemePreference();
   const timeoutSeconds = useTimeoutSeconds();
-  const testRemindersEnabled = useTestRemindersEnabled();
   const soundEffectsEnabled = useSoundEffectsEnabled();
+  const reminders = useReminders();
   const setsPreference = useSetsPreference();
-  const exercisesInSets = EXERCISES.filter((exercise) => isDoneInSets(exercise, setsPreference.exerciseSets)).length;
-  const theme = useTheme();
-  const { offline } = useBackupState();
+  const backupState = useBackupState();
   const canSendFeedback = useCanSendFeedback();
-  const { section } = useLocalSearchParams<{ section?: 'reminders' }>();
-  const scrollView = useRef<ScrollViewInstance>(null);
-  const scrolledToSection = useRef(false);
-
-  // Only the first layout: the section lays out again as its reminders change, and must not jump.
-  const scrollToReminders = ({ nativeEvent }: LayoutChangeEvent) => {
-    if (section !== 'reminders' || scrolledToSection.current) return;
-    scrolledToSection.current = true;
-    scrollView.current?.scrollTo({ y: nativeEvent.layout.y - Spacing.three });
-  };
 
   const showInstructionsAgain = () => {
     resetInstructions();
@@ -80,229 +60,110 @@ export default function SettingsScreen() {
 
   return (
     <ThemedView style={styles.screen}>
-      <ScrollView
-        ref={scrollView}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.four }]}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.four }]}>
         <PageHeader title="Settings" />
-        <View style={styles.section}>
-          <ThemedText type="eyebrow" themeColor="textSecondary" accessibilityRole="header">
-            Appearance
-          </ThemedText>
-          <Card style={styles.card}>
-            <View style={styles.rowTitle}>
-              <IconBadge name={{ ios: 'circle.lefthalf.filled', android: 'contrast' }} size={32} />
-              <ThemedText type="smallBold">Theme</ThemedText>
-            </View>
-            <View style={styles.row} accessibilityRole="radiogroup">
-              {THEME_PREFERENCES.map((preference) => (
-                <Chip
-                  key={preference}
-                  label={THEME_PREFERENCE_LABELS[preference]}
-                  selected={themePreference === preference}
-                  onPress={() => setThemePreference(preference)}
-                />
-              ))}
-            </View>
-          </Card>
-        </View>
 
-        <View style={styles.section}>
-          <ThemedText type="eyebrow" themeColor="textSecondary" accessibilityRole="header">
-            Workouts
-          </ThemedText>
-          <Card style={styles.card}>
-            <View style={styles.rowTitle}>
-              <IconBadge name={{ ios: 'timer', android: 'timer' }} size={32} />
-              <ThemedText type="smallBold">Timeout length</ThemedText>
-            </View>
-            <View style={styles.row} accessibilityRole="radiogroup">
-              {TIMEOUT_SECONDS_OPTIONS.map((seconds) => (
-                <Chip
-                  key={seconds}
-                  label={formatTimeoutLength(seconds)}
-                  selected={timeoutSeconds === seconds}
-                  onPress={() => setTimeoutSeconds(seconds)}
-                />
-              ))}
-            </View>
-          </Card>
-        </View>
-
-        <View style={styles.section}>
-          <ThemedText type="eyebrow" themeColor="textSecondary" accessibilityRole="header">
-            Sound
-          </ThemedText>
-          <Card style={styles.card}>
-            <View style={styles.rowTitle}>
-              <IconBadge name={{ ios: 'speaker.wave.2.fill', android: 'volume_up' }} size={32} />
-              <View style={styles.rowText}>
-                <ThemedText type="smallBold">Sound effects</ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">
-                  Workout and test cues always play
-                </ThemedText>
-              </View>
-              <Switch
-                value={soundEffectsEnabled}
-                onValueChange={setSoundEffectsEnabled}
-                trackColor={{ true: theme.tint, false: theme.backgroundSelected }}
-                accessibilityLabel="Sound effects"
-              />
-            </View>
-          </Card>
-        </View>
-
-        <View style={styles.section} onLayout={scrollToReminders}>
-          <ThemedText type="eyebrow" themeColor="textSecondary" accessibilityRole="header">
-            Reminders
-          </ThemedText>
-          <RemindersCard />
-          <Card style={styles.card}>
-            <View style={styles.rowTitle}>
-              <IconBadge name={{ ios: 'calendar', android: 'calendar_month' }} size={32} />
-              <View style={styles.rowText}>
-                <ThemedText type="smallBold">Test reminders</ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">
-                  {RETEST_INTERVAL_DAYS} days after each flexibility test
-                </ThemedText>
-              </View>
-              <Switch
-                value={testRemindersEnabled}
-                onValueChange={(next) => {
-                  setTestRemindersEnabled(next);
-                  if (next) requestNotificationPermission().catch(console.warn);
-                }}
-                trackColor={{ true: theme.tint, false: theme.backgroundSelected }}
-                accessibilityLabel="Test reminders"
-              />
-            </View>
-          </Card>
-        </View>
-
-        <View style={styles.section}>
-          <ThemedText type="eyebrow" themeColor="textSecondary" accessibilityRole="header">
-            Instructions
-          </ThemedText>
-          <Card style={styles.card}>
-            <ThemedText type="small" themeColor="textSecondary">
-              Some instructions only show the first time you need them.
-            </ThemedText>
-            <Button title="Show instructions again" variant="secondary" onPress={showInstructionsAgain} />
-          </Card>
-        </View>
-
-        <View style={styles.section}>
-          <ThemedText type="eyebrow" themeColor="textSecondary" accessibilityRole="header">
-            Data
-          </ThemedText>
-          <BackupCard />
-        </View>
-
-        {isBackupConfigured && !offline && (
-          <View style={styles.section}>
-            <ThemedText type="eyebrow" themeColor="textSecondary" accessibilityRole="header">
-              Account
-            </ThemedText>
-            <AccountCard />
-          </View>
+        {isBackupConfigured && (
+          <SettingsGroup>
+            <SettingsRow
+              title="Account & backup"
+              subtitle={summarizeBackup(backupState)}
+              icon={{ ios: 'person.fill', android: 'person' }}
+              opens
+              onPress={() => router.push('/account')}
+            />
+          </SettingsGroup>
         )}
 
-        <View style={styles.section}>
-          <ThemedText type="eyebrow" themeColor="textSecondary" accessibilityRole="header">
-            About
-          </ThemedText>
-          <Card style={styles.card}>
-            {canSendFeedback && (
-              <Button title="Send feedback" variant="secondary" onPress={() => router.push('/feedback')} />
-            )}
-            <Button title="Privacy policy" variant="secondary" onPress={() => router.push('/privacy-policy')} />
-          </Card>
-        </View>
+        <SettingsSection title="Workouts">
+          <SettingsGroup>
+            <SettingsRow
+              title="Timeout length"
+              icon={{ ios: 'timer', android: 'timer' }}
+              accessory={
+                <SegmentedControl
+                  options={TIMEOUT_OPTIONS}
+                  value={timeoutSeconds}
+                  onChange={setTimeoutSeconds}
+                  accessibilityLabel="Timeout length"
+                />
+              }
+            />
+            <SettingsRow
+              title="Sound effects"
+              subtitle="Workout and test cues always play"
+              icon={{ ios: 'speaker.wave.2.fill', android: 'volume_up' }}
+              accessory={
+                <Switch
+                  value={soundEffectsEnabled}
+                  onValueChange={setSoundEffectsEnabled}
+                  trackColor={{ true: theme.tint, false: theme.backgroundSelected }}
+                  accessibilityLabel="Sound effects"
+                />
+              }
+            />
+            <SettingsRow
+              title="Reminders"
+              subtitle={reminders && summarizeReminders(reminders)}
+              icon={{ ios: 'bell.fill', android: 'notifications' }}
+              opens
+              onPress={() => router.push('/reminders')}
+            />
+          </SettingsGroup>
+        </SettingsSection>
 
-        <View style={styles.section}>
-          <ThemedText type="eyebrow" themeColor="textSecondary" accessibilityRole="header">
-            Advanced
-          </ThemedText>
-          <Card style={styles.card}>
-            <View style={styles.rowTitle}>
-              <IconBadge name={{ ios: 'repeat', android: 'repeat' }} size={32} />
-              <View style={styles.rowText}>
-                <ThemedText type="smallBold">Sets</ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">
-                  Routines do fewer exercises, in several sets each
-                </ThemedText>
-              </View>
-              <Switch
-                value={setsPreference.enabled}
-                onValueChange={setSetsEnabled}
-                trackColor={{ true: theme.tint, false: theme.backgroundSelected }}
-                accessibilityLabel="Sets"
+        <SettingsSection title="Appearance">
+          <SettingsGroup>
+            <SettingsRow
+              title="Theme"
+              icon={{ ios: 'circle.lefthalf.filled', android: 'contrast' }}
+              accessory={
+                <SegmentedControl
+                  options={THEME_OPTIONS}
+                  value={themePreference}
+                  onChange={setThemePreference}
+                  accessibilityLabel="Theme"
+                />
+              }
+            />
+          </SettingsGroup>
+        </SettingsSection>
+
+        <SettingsSection title="Help & about">
+          <SettingsGroup>
+            <SettingsRow
+              title="Show instructions again"
+              icon={{ ios: 'lightbulb.fill', android: 'lightbulb' }}
+              onPress={showInstructionsAgain}
+            />
+            {canSendFeedback && (
+              <SettingsRow
+                title="Send feedback"
+                icon={{ ios: 'bubble.left.fill', android: 'chat_bubble' }}
+                opens
+                onPress={() => router.push('/feedback')}
               />
-            </View>
-            {setsPreference.enabled && (
-              <View style={styles.subsetting}>
-                <ThemedText type="small" themeColor="textSecondary">
-                  Sets per exercise
-                </ThemedText>
-                <View style={styles.row} accessibilityRole="radiogroup" accessibilityLabel="Sets per exercise">
-                  {SET_COUNT_OPTIONS.map((count) => (
-                    <Chip
-                      key={count}
-                      label={String(count)}
-                      selected={setsPreference.setCount === count}
-                      onPress={() => setSetCount(count)}
-                    />
-                  ))}
-                </View>
-              </View>
             )}
-            {setsPreference.enabled && (
-              <View style={styles.subsetting}>
-                <ThemedText type="small" themeColor="textSecondary">
-                  Set length
-                </ThemedText>
-                <View style={styles.row} accessibilityRole="radiogroup" accessibilityLabel="Set length">
-                  {SET_SECONDS_OPTIONS.map((seconds) => (
-                    <Chip
-                      key={seconds}
-                      label={formatTimeoutLength(seconds)}
-                      selected={setsPreference.setSeconds === seconds}
-                      onPress={() => setSetSeconds(seconds)}
-                    />
-                  ))}
-                </View>
-              </View>
-            )}
-            {setsPreference.enabled && (
-              <View style={styles.subsetting}>
-                <ThemedText type="small" themeColor="textSecondary">
-                  Rest between sets of one-sided exercises
-                </ThemedText>
-                <View
-                  style={styles.row}
-                  accessibilityRole="radiogroup"
-                  accessibilityLabel="Rest between sets of one-sided exercises">
-                  {SET_REST_SECONDS_OPTIONS.map((seconds) => (
-                    <Chip
-                      key={seconds}
-                      label={formatTimeoutLength(seconds)}
-                      selected={setsPreference.setRestSeconds === seconds}
-                      onPress={() => setSetRestSeconds(seconds)}
-                    />
-                  ))}
-                </View>
-              </View>
-            )}
-            {setsPreference.enabled && (
-              <View style={styles.subsetting}>
-                <ThemedText type="small" themeColor="textSecondary">
-                  {`${exercisesInSets} of ${EXERCISES.length} exercises are done in sets, the rest as one 1-minute hold`}
-                </ThemedText>
-                <Button title="Choose exercises" variant="secondary" onPress={() => router.push('/exercise-sets')} />
-              </View>
-            )}
-          </Card>
-        </View>
+            <SettingsRow
+              title="Privacy policy"
+              icon={{ ios: 'hand.raised.fill', android: 'shield' }}
+              opens
+              onPress={() => router.push('/privacy-policy')}
+            />
+          </SettingsGroup>
+        </SettingsSection>
+
+        <SettingsSection title="Advanced">
+          <SettingsGroup>
+            <SettingsRow
+              title="Sets"
+              icon={{ ios: 'repeat', android: 'repeat' }}
+              value={summarizeSets(setsPreference)}
+              opens
+              onPress={() => router.push('/sets')}
+            />
+          </SettingsGroup>
+        </SettingsSection>
 
         {DEV_TOOLS_ENABLED && <DevTools />}
       </ScrollView>
@@ -318,27 +179,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.screen,
     paddingVertical: Spacing.three,
     gap: Spacing.four,
-  },
-  section: {
-    gap: Spacing.two,
-  },
-  card: {
-    gap: Spacing.three,
-  },
-  rowTitle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.twoAndHalf,
-  },
-  rowText: {
-    flex: 1,
-  },
-  subsetting: {
-    gap: Spacing.two,
-  },
-  row: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.two,
   },
 });

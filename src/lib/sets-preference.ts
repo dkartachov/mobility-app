@@ -1,5 +1,5 @@
 /**
- * The sets setting, under Advanced in Settings: whether generated routines do exercises in several
+ * The sets setting, on the Sets screen (Settings, Advanced): whether generated routines do exercises in several
  * sets rather than one hold each, how many, how long a set is, which exercises are done in sets, and
  * how long to rest between sets of a one-sided exercise. Off unless turned on, so with it off routines
  * are one hold per exercise. This is about this phone rather than your data, so it lives in the
@@ -26,7 +26,7 @@ export const DEFAULT_SET_REST_SECONDS = 20;
 
 /**
  * Exercises done in sets, or not, other than by default (see `Exercise.setsOffByDefault`), by id.
- * Chosen in Settings, on the exercises in sets screen.
+ * Chosen on the exercises in sets screen.
  */
 export type ExerciseSets = Readonly<Record<string, boolean>>;
 

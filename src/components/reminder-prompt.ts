@@ -5,7 +5,7 @@ import { showDialog } from '@/components/dialog';
 import { neverShowReminderPrompt, shouldShowReminderPrompt, snoozeReminderPrompt } from '@/lib/reminder-prompt';
 
 /**
- * Suggests setting a reminder, if it's time to. Going to Settings snoozes too, otherwise leaving
+ * Suggests setting a reminder, if it's time to. Going to reminders snoozes too, otherwise leaving
  * without adding one would bring this back after the very next workout.
  */
 export async function promptForReminderIfDue(db: SQLiteDatabase) {
@@ -19,7 +19,7 @@ export async function promptForReminderIfDue(db: SQLiteDatabase) {
         variant: 'primary',
         onPress: () => {
           snoozeReminderPrompt();
-          router.push({ pathname: '/settings', params: { section: 'reminders' } });
+          router.push('/reminders');
         },
       },
       { label: 'Later', variant: 'secondary', onPress: snoozeReminderPrompt },
