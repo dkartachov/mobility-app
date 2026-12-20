@@ -39,13 +39,15 @@ const routes = {
   ),
   '(tabs)/_layout': () => (
     <NativeTabs>
-      <NativeTabs.Trigger name="dashboard" />
       <NativeTabs.Trigger name="index" />
+      <NativeTabs.Trigger name="library" />
+      <NativeTabs.Trigger name="progress" />
       <NativeTabs.Trigger name="profile" />
     </NativeTabs>
   ),
   '(tabs)/index': Screen,
-  '(tabs)/dashboard': Screen,
+  '(tabs)/library': Screen,
+  '(tabs)/progress': Screen,
   '(tabs)/profile': Screen,
   settings: Screen,
   workout: Screen,
@@ -69,15 +71,15 @@ describe('ReminderScheduler', () => {
     mockTapListeners.clear();
   });
 
-  it('switches to the Start tab from another tab', async () => {
-    const screen = await renderRouter(routes, { initialUrl: '/dashboard' });
+  it('switches to the Today tab from another tab', async () => {
+    const screen = await renderRouter(routes, { initialUrl: '/progress' });
 
     await tapReminder();
 
     expect(screen.getPathname()).toBe('/');
   });
 
-  it('goes to the Start tab from a screen above the tabs, without stacking another copy', async () => {
+  it('goes to the Today tab from a screen above the tabs, without stacking another copy', async () => {
     const screen = await renderRouter(routes, { initialUrl: '/profile' });
     await act(async () => router.push('/settings'));
 
@@ -98,7 +100,7 @@ describe('ReminderScheduler', () => {
   });
 
   it('opens the mobility score from a test reminder', async () => {
-    const screen = await renderRouter(routes, { initialUrl: '/dashboard' });
+    const screen = await renderRouter(routes, { initialUrl: '/progress' });
 
     await tapReminder({ kind: 'test' });
 
@@ -106,7 +108,7 @@ describe('ReminderScheduler', () => {
   });
 
   it('shows a reminder that fires while the app is open', async () => {
-    await renderRouter(routes, { initialUrl: '/dashboard' });
+    await renderRouter(routes, { initialUrl: '/progress' });
 
     expect(await behavior()).toMatchObject({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true });
   });

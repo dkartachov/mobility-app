@@ -89,6 +89,7 @@ export default function WorkoutScreen() {
   );
   const totalMinutes = parseMinutes(params.minutes);
   const routine = parseRoutine(params.routine);
+  const [weakTests] = useState(() => parseTests(params.tests));
   // Read once: toggling fast mode mid-workout shouldn't change the running workout.
   const [fast] = useState(getFastWorkouts);
   const [setRestSeconds] = useState(() => getSetsPreference().setRestSeconds);
@@ -125,7 +126,7 @@ export default function WorkoutScreen() {
   const [result, setResult] = useState<{ fromSeconds: number; toSeconds: number }>();
   const [leaving, setLeaving] = useState(false);
   const navigation = useNavigation();
-  const onDashboard = useRef(false);
+  const onToday = useRef(false);
   const canSendFeedback = useCanSendFeedback();
 
   // Leaving mid-workout loses it, so confirm first and then go all the way back to the start screen.
@@ -141,22 +142,22 @@ export default function WorkoutScreen() {
     });
   });
   // Runs after the re-render that lifts the prevention above, so this navigation isn't blocked.
-  // A finished workout lands on the Dashboard, where the day's first fills in today's dot. Cancelled
-  // ones go back to Start.
+  // A finished workout lands on Today, where the day's first fills in today's dot. Cancelled ones go
+  // back to whichever tab they started from.
   useEffect(() => {
     if (!leaving) return;
-    if (onDashboard.current) router.dismissAll();
+    if (onToday.current) router.dismissAll();
     else router.dismissTo('/');
   }, [leaving]);
 
-  // `dismissTo('/dashboard')` uncovers the tabs before they switch, so Start shows for a moment.
-  // Instead the tab switches underneath as soon as the workout is done, and has the whole summary
-  // to get there before Done uncovers it.
-  const showDashboardUnderneath = () => {
+  // `dismissTo('/')` uncovers the tabs before they switch, so the tab the workout started from shows
+  // for a moment. Instead the tab switches underneath as soon as the workout is done, and has the
+  // whole summary to get there before Done uncovers it.
+  const showTodayUnderneath = () => {
     const tabsKey = navigation.getState()?.routes.find((route) => route.name === '(tabs)')?.state?.key;
     if (!tabsKey) return;
-    navigation.dispatch({ type: 'JUMP_TO', payload: { name: 'dashboard' }, target: tabsKey });
-    onDashboard.current = true;
+    navigation.dispatch({ type: 'JUMP_TO', payload: { name: 'index' }, target: tabsKey });
+    onToday.current = true;
   };
 
   // Logged as the planned length, even if exercises were skipped.
@@ -165,7 +166,7 @@ export default function WorkoutScreen() {
     const fromSeconds = await getTotalSeconds(db);
     await logSession(db, { startedAt: startedAt ?? new Date(), durationSeconds: plannedSeconds, routineId: routine });
     countWorkoutForReminderPrompt();
-    showDashboardUnderneath();
+    showTodayUnderneath();
     setResult({ fromSeconds, toSeconds: fromSeconds + plannedSeconds });
   };
 
@@ -189,6 +190,8 @@ export default function WorkoutScreen() {
           completeLabel="Complete workout"
           celebrate
           canRate
+          // Every routine's exercises show the area they work; a focus routine's also mark its weakest movements.
+          target={{ tests: routine === 'focus' ? weakTests : [] }}
           onComplete={complete}
           onBack={() => router.back()}
           onReport={

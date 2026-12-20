@@ -97,6 +97,7 @@ function RootNavigator() {
           {/* Routes not listed here are reachable while locked, so every new screen goes in. */}
           <Stack.Protected guard={unlocked}>
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="area/[area]" />
             <Stack.Screen name="daily" />
             <Stack.Screen name="developer" />
             <Stack.Screen name="edit-profile" options={{ presentation: 'modal' }} />
@@ -104,8 +105,6 @@ function RootNavigator() {
             <Stack.Screen name="exercise-sets" />
             <Stack.Screen name="feedback" options={{ presentation: 'modal' }} />
             <Stack.Screen name="focus" />
-            <Stack.Screen name="focus-areas" />
-            <Stack.Screen name="library" />
             <Stack.Screen name="milestone-badge" />
             <Stack.Screen name="privacy-policy" />
             <Stack.Screen name="milestone-reached" options={{ headerShown: false, animation: 'fade', gestureEnabled: false }} />
