@@ -8,7 +8,7 @@ A stretching and mobility app built with Expo (SDK 58) and Expo Router. iOS and 
 src/
   app/                 Routes (Expo Router)
     _layout.tsx        Root Stack + SQLite provider
-    (tabs)/            Dashboard | Start (default tab) | Profile
+    (tabs)/            Today (default tab) | Library | Progress | You
     edit-profile.tsx   Modal
     new-goal.tsx       Modal
   components/          Shared UI

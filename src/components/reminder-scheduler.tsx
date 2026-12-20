@@ -17,7 +17,7 @@ const SYNCED_TABLES = ['reminders', 'mobility_tests'];
  * `dismissTo` does nothing when a tab is already showing, as there's no screen to dismiss, and
  * `navigate` from a screen above the tabs stacks a second copy of them. So each gets its own case.
  */
-function goToStartTab() {
+function goToTodayTab() {
   if (router.canDismiss()) router.dismissTo('/');
   else router.navigate('/');
 }
@@ -25,8 +25,8 @@ function goToStartTab() {
 /**
  * Keeps scheduled notifications matching the `reminders` table, when it changes and whenever the
  * app opens, which also picks up permission granted in the system settings. A reminder that fires
- * while the app is open shows as usual, unless you're in a session. Tapping one goes to the Start
- * tab, or the mobility score for a test reminder; a cold start lands on the Start tab anyway, so
+ * while the app is open shows as usual, unless you're in a session. Tapping one goes to the Today
+ * tab, or the mobility score for a test reminder; a cold start lands on the Today tab anyway, so
  * only a running app needs moving. Renders nothing; it's
  * a component because it has to sit inside `SQLiteProvider`.
  */
@@ -47,7 +47,7 @@ export function ReminderScheduler() {
     if (inSession) return;
     const taps = addNotificationResponseReceivedListener((response) => {
       if (response.notification.request.content.data?.kind === TEST_REMINDER_KIND) router.navigate('/mobility-score');
-      else goToStartTab();
+      else goToTodayTab();
     });
     return () => taps.remove();
   }, [inSession]);

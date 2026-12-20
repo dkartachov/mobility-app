@@ -212,3 +212,66 @@ describe('workout player timer', () => {
     expect((await watchClock(2000)).map(([elapsed]) => elapsed)).toEqual([1000, 2000]);
   });
 });
+
+describe('workout player target and up next', () => {
+  const pigeon = getExercise('pigeon-stretch')!;
+  const twoSteps = [
+    { exercise: pigeon, durationSeconds: 60, side: 1 as const },
+    { exercise: pigeon, durationSeconds: 60, side: 2 as const },
+    { exercise: butterfly, durationSeconds: 45 },
+  ];
+
+  async function renderTarget(target?: { tests: string[] }) {
+    await render(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <WorkoutPlayer
+          steps={twoSteps}
+          bufferMs={5000}
+          completeLabel="Complete workout"
+          onComplete={jest.fn()}
+          onBack={jest.fn()}
+          target={target}
+        />
+      </SafeAreaProvider>
+    );
+  }
+
+  it('marks an exercise for one of the weakest movements', async () => {
+    await renderTarget({ tests: ['hip-external-rotation'] });
+
+    expect(screen.getByLabelText(/^Works on external rotation, your weakest hips movement/)).toBeTruthy();
+    expect(screen.getByText('Hips · your weakest')).toBeTruthy();
+  });
+
+  it('shows only the area for other exercises', async () => {
+    await renderTarget({ tests: [] });
+
+    expect(screen.getByLabelText('Works on your hips')).toBeTruthy();
+    expect(screen.queryByText(/your weakest/)).toBeNull();
+  });
+
+  it('has no target where there is none, like the test warm-up', async () => {
+    await renderTarget();
+
+    expect(screen.queryByLabelText(/^Works on/)).toBeNull();
+  });
+
+  it('says the other side is next, and shows the next exercise', async () => {
+    await renderTarget();
+
+    expect(screen.getByText('Side 2 next')).toBeTruthy();
+    expect(screen.getByLabelText(`Up next, ${butterfly.name}, 0:45`)).toBeTruthy();
+  });
+
+  it('pauses while the instructions are open and carries on when they close', async () => {
+    await renderTarget();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'How to do it' }));
+    expect(screen.getByText(pigeon.instructions[0])).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Resume' })).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Close instructions' }));
+    expect(screen.queryByText(pigeon.instructions[0])).toBeNull();
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy();
+  });
+});

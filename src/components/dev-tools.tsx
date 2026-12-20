@@ -43,7 +43,7 @@ export function DevTools() {
   const skipTestMeasurements = useSkipTestMeasurements();
   const nextHours = stats ? milestoneProgress(stats.totalSeconds).nextHours : null;
 
-  // Today's session replays the Dashboard's celebration, even if it already played.
+  // Today's session replays the celebration on Today, even if it already played.
   const addTodaySession = (seconds: number) => {
     resetCelebration();
     addDevSession(db, seconds);

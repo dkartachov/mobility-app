@@ -24,7 +24,8 @@ export const EXERCISE_GRID_GAP = Spacing.three;
  * Opens the exercise, and lets you swipe on through the rest of the list it was picked from.
  * `eggs` are the exercises whose easter egg has been found: this one's photo is turned over to show
  * it, and the exercise screen shows it in place of the animation. Holding the tile calls `onFindEgg`.
- * A liked or disliked exercise shows a thumb beside its tags.
+ * A liked or disliked exercise shows a thumb beside its tags. `badge` is a short label over the
+ * photo's corner, e.g. the movement the exercise trains.
  */
 export function ExerciseTile({
   exercise,
@@ -32,6 +33,7 @@ export function ExerciseTile({
   rating,
   eggs,
   onFindEgg,
+  badge,
 }: {
   exercise: Exercise;
   list: readonly Exercise[];
@@ -39,6 +41,7 @@ export function ExerciseTile({
   rating: ExerciseRating | undefined;
   eggs?: ReadonlySet<string>;
   onFindEgg?: () => void;
+  badge?: string;
 }) {
   const tags = [exercise.active ? 'Active' : 'Passive', exercise.twoSided && 'Both sides'].filter(
     (tag): tag is string => Boolean(tag)
@@ -88,6 +91,14 @@ export function ExerciseTile({
             )}
           </View>
         </View>
+        {/* Last, so screen readers read it after the name; laid over the square photo at the top. */}
+        {badge && (
+          <View pointerEvents="none" style={[styles.badgeArea, { height: tileWidth }]}>
+            <ThemedText type="eyebrow" numberOfLines={1} style={styles.badgeText}>
+              {badge}
+            </ThemedText>
+          </View>
+        )}
       </View>
     </PressableScale>
   );
@@ -136,6 +147,27 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     backfaceVisibility: 'hidden',
+  },
+  // Light in both themes, since it sits on the photo rather than the background.
+  badgeArea: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    justifyContent: 'flex-end',
+    alignItems: 'flex-start',
+    padding: Spacing.two,
+  },
+  badgeText: {
+    maxWidth: '100%',
+    overflow: 'hidden',
+    paddingHorizontal: Spacing.two,
+    paddingVertical: Spacing.half,
+    borderRadius: Radius.full,
+    backgroundColor: 'rgba(255, 255, 255, 0.92)',
+    color: '#0B1A19',
+    fontSize: 11,
+    lineHeight: 15,
   },
   text: {
     gap: Spacing.half,

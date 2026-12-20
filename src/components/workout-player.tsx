@@ -4,6 +4,8 @@ import { StyleSheet, View } from 'react-native';
 import Animated, {
   css,
   FadeIn,
+  FadeOut,
+  useAnimatedProps,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -12,12 +14,13 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Circle } from 'react-native-svg';
 
 import { ExerciseRatingButtons } from '@/components/exercise-rating-buttons';
+import { ExercisePhoto } from '@/components/exercise-photo';
 import { ExerciseVideo } from '@/components/exercise-video';
 import { Icon } from '@/components/icon';
 import { InstructionList } from '@/components/instruction-list';
-import { Pager, SWIPE_FOR_INSTRUCTIONS } from '@/components/pager';
 import { Pill } from '@/components/pill';
 import { PressableScale } from '@/components/pressable-scale';
 import { ReportButton } from '@/components/report-button';
@@ -26,8 +29,10 @@ import { BackButton, HEADER_HEIGHT } from '@/components/stack-header';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { TimeoutOverlay } from '@/components/timeout-overlay';
-import { TimerBar, useCountdownProgress } from '@/components/timer-bar';
-import { Elevation, Radius, Spacing } from '@/constants/theme';
+import { useCountdownProgress } from '@/components/timer-bar';
+import { Elevation, Radius, Spacing, type ThemeColor } from '@/constants/theme';
+import { scoreAreaLabel } from '@/data/mobility-score';
+import { FLEXIBILITY_TESTS } from '@/data/mobility-tests';
 import { useTheme } from '@/hooks/use-theme';
 import { useWorkoutCues } from '@/hooks/use-workout-cues';
 import { getShortTimeouts } from '@/lib/dev-settings';
@@ -68,6 +73,11 @@ type WorkoutPlayerProps = {
    * fixed rather than picked for you, like the flexibility test's warm-up.
    */
   canRate?: boolean;
+  /**
+   * Shows the area each exercise works on the video, marking the ones that train a movement in
+   * `tests`, e.g. the weakest movements a focus workout is built around.
+   */
+  target?: { tests: readonly string[] };
 };
 
 /**
@@ -85,7 +95,9 @@ export function WorkoutPlayer({
   onBack,
   onReport,
   canRate,
+  target,
 }: WorkoutPlayerProps) {
+  const theme = useTheme();
   const insets = useSafeAreaInsets();
   const [reducer] = useState(() => createPlayerReducer(steps, bufferMs, sideSwitchBufferMs, setRestBufferMs));
   const [starts] = useState(() => exerciseStarts(steps));
@@ -164,6 +176,39 @@ export function WorkoutPlayer({
   }, [finalSeconds, secondsLeft, clockScale]);
   const clockStyle = useAnimatedStyle(() => ({ transform: [{ scale: clockScale.get() }] }));
 
+  // What comes after this step: another side or set of the same exercise is said under the clock,
+  // and the next different exercise is shown below the controls.
+  const nextStep = steps[state.index + 1] as WorkoutStep | undefined;
+  const nextInExercise = nextStep && nextStep.exercise.id === step.exercise.id ? nextStep : undefined;
+  const timerNote = finished
+    ? ''
+    : nextInExercise?.side && nextInExercise.side !== step.side
+      ? `Side ${nextInExercise.side} next`
+      : nextInExercise?.set
+        ? `Set ${nextInExercise.set} next`
+        : '';
+  const upNext = steps.slice(state.index + 1).find((s) => s.exercise.id !== step.exercise.id);
+
+  // The area the exercise works, and whether it trains one of the movements this workout is for.
+  const weakTest = target
+    ? FLEXIBILITY_TESTS.find((test) => step.exercise.trains?.includes(test.id) && target.tests.includes(test.id))
+    : undefined;
+  const targetArea = weakTest?.area ?? step.exercise.areas[0];
+
+  const [showInstructions, setShowInstructions] = useState(false);
+  // Pauses while the instructions are open, and carries on when they close if it was running before.
+  const pausedForInstructions = useRef(false);
+  const openInstructions = () => {
+    pausedForInstructions.current = running;
+    if (running) dispatch({ type: 'pause' });
+    setShowInstructions(true);
+  };
+  const closeInstructions = () => {
+    setShowInstructions(false);
+    if (pausedForInstructions.current) dispatch({ type: 'resume' });
+    pausedForInstructions.current = false;
+  };
+
   const complete = () => {
     setCompleting(true);
     onComplete();
@@ -195,6 +240,27 @@ export function WorkoutPlayer({
         </Animated.View>
         {/* Dims slightly while getting ready, so it's clear the hold hasn't started. */}
         <Animated.View pointerEvents="none" style={[cssStyles.dim, { opacity: gettingReady ? 1 : 0 }]} />
+        {target && targetArea && (
+          <View
+            style={[styles.target, { backgroundColor: theme.backgroundElement }]}
+            accessible
+            accessibilityLabel={
+              weakTest
+                ? `Works on ${weakTest.movement.toLowerCase()}, your weakest ${scoreAreaLabel(targetArea).toLowerCase()} movement`
+                : `Works on your ${scoreAreaLabel(targetArea).toLowerCase()}`
+            }>
+            <View style={[styles.targetDot, { backgroundColor: weakTest ? theme.trained : theme.tint }]} />
+            <ThemedText type="eyebrow">
+              {scoreAreaLabel(targetArea)}
+              {weakTest ? ' · your weakest' : ''}
+            </ThemedText>
+            {weakTest && (
+              <ThemedText type="eyebrow" themeColor="textSecondary">
+                {weakTest.movement}
+              </ThemedText>
+            )}
+          </View>
+        )}
       </View>
 
       <View style={styles.status}>
@@ -207,84 +273,40 @@ export function WorkoutPlayer({
           span={segmentSpan}
         />
         <View style={styles.tags}>
-          <Pill label={`Exercise ${exerciseNumber} of ${exerciseCount}`} />
-          <Pill label={step.exercise.active ? 'Active' : 'Passive'} />
-          {step.set && <Pill label={`Set ${step.set} of ${step.sets}`} tone="accent" />}
-          {step.side && <Pill label={`Side ${step.side} of 2`} tone="accent" />}
+          <Pill size="small" label={`Exercise ${exerciseNumber} of ${exerciseCount}`} />
+          <Pill size="small" label={step.exercise.active ? 'Active' : 'Passive'} />
+          {step.set && <Pill size="small" label={`Set ${step.set} of ${step.sets}`} tone="accent" />}
+          {step.side && <Pill size="small" label={`Side ${step.side} of 2`} tone="accent" />}
         </View>
+        <Animated.View key={step.exercise.id} entering={FadeIn.duration(CHANGE_MS)} style={styles.name}>
+          <ThemedText type="title" accessibilityRole="header" numberOfLines={2} adjustsFontSizeToFit>
+            {step.exercise.name}
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
+            {step.exercise.stimulus}
+          </ThemedText>
+        </Animated.View>
       </View>
 
-      {/* Takes up whatever space is left, so long names or instructions scroll instead of moving the timer. */}
-      <Pager hint={SWIPE_FOR_INSTRUCTIONS}>
-        <ScrollView key={state.index} contentContainerStyle={styles.page}>
-          <Animated.View entering={FadeIn.duration(CHANGE_MS)} style={styles.pageContent}>
-            <ThemedText type="title" accessibilityRole="header">
-              {step.exercise.name}
-            </ThemedText>
-            <View style={styles.stimulus}>
-              <ThemedText type="eyebrow" themeColor="textSecondary">
-                Stimulus
-              </ThemedText>
-              <ThemedText>{step.exercise.stimulus}</ThemedText>
-            </View>
-          </Animated.View>
-        </ScrollView>
-        <ScrollView key={state.index} contentContainerStyle={styles.page}>
-          <Animated.View entering={FadeIn.duration(CHANGE_MS)} style={styles.pageContent}>
-            <InstructionList instructions={step.exercise.instructions} />
-          </Animated.View>
-        </ScrollView>
-      </Pager>
+      {/* Takes up whatever space is left, so the ring is as big as the phone allows. */}
+      <TimerRing
+        countdown={countdown}
+        color={gettingReady ? 'textSecondary' : 'tint'}
+        label={timerLabel}
+        note={timerNote}
+        clock={formatClock(secondsLeft)}
+        clockStyle={clockStyle}
+        finalSeconds={finalSeconds}
+      />
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.three }]}>
-        <View style={styles.timer}>
-          {/* Always laid out, so the clock doesn't move when the label comes and goes. */}
-          <ThemedText type="eyebrow" themeColor="textSecondary" style={styles.timerLabel}>
-            {timerLabel}
-          </ThemedText>
-          <View style={styles.clockRow}>
-            <Animated.View style={clockStyle}>
-              <ThemedText
-                type="stat"
-                themeColor={finalSeconds ? 'tint' : 'text'}
-                style={styles.clock}
-                accessibilityLiveRegion="polite">
-                {formatClock(secondsLeft)}
-              </ThemedText>
-            </Animated.View>
-            <TimeoutButton
-              disabled={!running}
-              onPress={() =>
-                dispatch({
-                  type: 'startTimeout',
-                  seconds: getShortTimeouts() ? SHORT_TIMEOUT_SECONDS : getTimeoutSeconds(),
-                })
-              }
-            />
-          </View>
-          <View style={styles.progress}>
-            <TimerBar
-              totalMs={phaseTotalMs}
-              remainingMs={state.remainingMs}
-              running={running}
-              countdown={state.countdown}
-              color={gettingReady ? 'textSecondary' : 'tint'}
-            />
-          </View>
-        </View>
-
         <View style={styles.controls}>
           <ControlButton
             label="Previous exercise"
-            icon={{ ios: 'chevron.left', android: 'chevron_left' }}
+            icon={{ ios: 'backward.end.fill', android: 'skip_previous' }}
             disabled={state.index === 0}
             // Steps through sides and sets one at a time, like the next button.
             onPress={() => dispatch({ type: 'goTo', index: state.index - 1 })}
-          />
-          <ControlButton
-            label="Reset timer"
-            icon={{ ios: 'arrow.counterclockwise', android: 'restart_alt' }}
-            onPress={() => dispatch({ type: 'reset' })}
           />
           <ControlButton
             label={state.paused ? 'Resume' : 'Pause'}
@@ -298,6 +320,7 @@ export function WorkoutPlayer({
               label={completeLabel}
               icon={{ ios: 'checkmark', android: 'check' }}
               primary
+              small
               glow={finished}
               finishes
               disabled={completing}
@@ -306,12 +329,51 @@ export function WorkoutPlayer({
           ) : (
             <ControlButton
               label="Next exercise"
-              icon={{ ios: 'chevron.right', android: 'chevron_right' }}
+              icon={{ ios: 'forward.end.fill', android: 'skip_next' }}
               onPress={() => dispatch({ type: 'goTo', index: state.index + 1 })}
             />
           )}
         </View>
+
+        <View style={styles.textButtons}>
+          <TextButton
+            title="Timeout"
+            disabled={!running}
+            onPress={() =>
+              dispatch({
+                type: 'startTimeout',
+                seconds: getShortTimeouts() ? SHORT_TIMEOUT_SECONDS : getTimeoutSeconds(),
+              })
+            }
+          />
+          <TextButton title="Reset timer" onPress={() => dispatch({ type: 'reset' })} />
+          <TextButton title="How to do it" onPress={openInstructions} />
+        </View>
+
+        {upNext && (
+          <View
+            accessible
+            accessibilityLabel={`Up next, ${upNext.exercise.name}, ${formatClock(upNext.durationSeconds)}`}
+            style={[styles.upNext, { backgroundColor: theme.backgroundElement }]}>
+            <ExercisePhoto source={upNext.exercise.photo} style={styles.upNextPhoto} />
+            <View style={styles.upNextText}>
+              <ThemedText type="eyebrow" themeColor="textSecondary">
+                Up next
+              </ThemedText>
+              <ThemedText type="smallBold" numberOfLines={1}>
+                {upNext.exercise.name}
+              </ThemedText>
+            </View>
+            <ThemedText type="smallBold" themeColor="textSecondary" style={styles.upNextTime}>
+              {formatClock(upNext.durationSeconds)}
+            </ThemedText>
+          </View>
+        )}
       </View>
+
+      {showInstructions && (
+        <InstructionsSheet name={step.exercise.name} instructions={step.exercise.instructions} onClose={closeInstructions} />
+      )}
 
       {state.timeoutMs !== undefined && (
         <TimeoutOverlay
@@ -328,7 +390,10 @@ type ControlButtonProps = {
   label: string;
   icon: ComponentProps<typeof Icon>['name'];
   onPress: () => void;
+  /** The large filled button, e.g. pause. */
   primary?: boolean;
+  /** Keeps a primary button at the size of the others beside it. */
+  small?: boolean;
   disabled?: boolean;
   /** Pulses a halo around the button to draw attention to it. */
   glow?: boolean;
@@ -336,11 +401,12 @@ type ControlButtonProps = {
   finishes?: boolean;
 };
 
-function ControlButton({ label, icon, onPress, primary, disabled, glow, finishes }: ControlButtonProps) {
+function ControlButton({ label, icon, onPress, primary, small, disabled, glow, finishes }: ControlButtonProps) {
   const theme = useTheme();
   const scheme = useColorScheme();
   // CSS animations don't follow the reduce motion setting themselves, so it gets a still halo instead.
   const reducedMotion = useReducedMotion();
+  const large = primary && !small;
 
   return (
     <View>
@@ -362,39 +428,149 @@ function ControlButton({ label, icon, onPress, primary, disabled, glow, finishes
         }}
         style={[
           styles.control,
+          large && styles.controlLarge,
           primary
-            ? { backgroundColor: theme.tint, boxShadow: `0 6px 16px ${theme.tint}55` }
-            : [{ backgroundColor: theme.backgroundElement }, Elevation[scheme]],
+            ? { backgroundColor: theme.tint, boxShadow: `0 8px 20px ${theme.tint}55` }
+            : [{ backgroundColor: theme.backgroundElement, borderColor: theme.border }, styles.controlBorder, Elevation[scheme]],
           disabled && styles.disabled,
         ]}>
-        <Icon name={icon} size={26} color={primary ? 'onTint' : 'text'} />
+        <Icon name={icon} size={large ? 32 : 22} color={primary ? 'onTint' : 'text'} />
       </PressableScale>
     </View>
   );
 }
 
-/** Sits beside the clock, so it doesn't crowd the row of controls or get pressed instead of them. */
-function TimeoutButton({ onPress, disabled }: { onPress: () => void; disabled: boolean }) {
-  const theme = useTheme();
-  const scheme = useColorScheme();
-
+/** A quieter action under the controls, so it isn't pressed instead of them. */
+function TextButton({ title, onPress, disabled }: { title: string; onPress: () => void; disabled?: boolean }) {
   return (
     <PressableScale
       accessibilityRole="button"
       accessibilityState={{ disabled }}
       disabled={disabled}
+      hitSlop={Spacing.one}
       onPress={() => {
         haptic.tap();
         onPress();
       }}
-      style={[
-        styles.timeoutButton,
-        { backgroundColor: theme.backgroundElement },
-        Elevation[scheme],
-        disabled && styles.disabled,
-      ]}>
-      <ThemedText type="smallBold">Timeout</ThemedText>
+      style={[styles.textButton, disabled && styles.disabled]}>
+      <ThemedText type="smallBold" themeColor="tint">
+        {title}
+      </ThemedText>
     </PressableScale>
+  );
+}
+
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+/** The ring's size range: as big as the space left allows, within these. */
+const RING_MIN = 120;
+const RING_MAX = 216;
+const RING_THICKNESS = 10;
+
+type TimerRingProps = {
+  countdown: Parameters<typeof useCountdownProgress>[0];
+  color: ThemeColor;
+  /** Above the clock, e.g. "Get ready". */
+  label: string;
+  /** Under the clock, e.g. "Side 2 next". */
+  note: string;
+  clock: string;
+  clockStyle: ComponentProps<typeof Animated.View>['style'];
+  /** The hold's last seconds, when the clock turns the accent color. */
+  finalSeconds: boolean;
+};
+
+/** The step's countdown as a ring that empties, with the clock in the middle. Fills the space it's given. */
+function TimerRing({ countdown, color, label, note, clock, clockStyle, finalSeconds }: TimerRingProps) {
+  const theme = useTheme();
+  const [space, setSpace] = useState(0);
+  const size = Math.max(RING_MIN, Math.min(RING_MAX, space));
+  const radius = (size - RING_THICKNESS) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const progress = useCountdownProgress(countdown);
+  const ringProps = useAnimatedProps(() => ({
+    strokeDashoffset: circumference * Math.min(1, Math.max(0, progress.get())),
+  }));
+
+  return (
+    <View style={styles.ringSpace} onLayout={(event) => setSpace(event.nativeEvent.layout.height - Spacing.two)}>
+      <View style={{ width: size, height: size }}>
+        <Svg width={size} height={size} style={styles.ringSvg}>
+          <Circle
+            cx={size / 2}
+            cy={size / 2}
+            r={radius}
+            stroke={theme.backgroundSelected}
+            strokeWidth={RING_THICKNESS}
+            fill="none"
+          />
+          <AnimatedCircle
+            cx={size / 2}
+            cy={size / 2}
+            r={radius}
+            stroke={theme[color]}
+            strokeWidth={RING_THICKNESS}
+            strokeLinecap="round"
+            strokeDasharray={circumference}
+            fill="none"
+            animatedProps={ringProps}
+          />
+        </Svg>
+        <View style={styles.ringCenter}>
+          {/* Always laid out, so the clock doesn't move when the label comes and goes. */}
+          <ThemedText type="eyebrow" themeColor="textSecondary" style={styles.timerLabel}>
+            {label}
+          </ThemedText>
+          <Animated.View style={clockStyle}>
+            <ThemedText
+              type="stat"
+              themeColor={finalSeconds ? 'tint' : 'text'}
+              style={[styles.clock, size < 170 && styles.clockSmall]}
+              accessibilityLiveRegion="polite">
+              {clock}
+            </ThemedText>
+          </Animated.View>
+          <ThemedText type="small" themeColor="textSecondary" style={styles.timerLabel}>
+            {note}
+          </ThemedText>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/** The exercise's steps over the player, paused underneath while open. */
+function InstructionsSheet({ name, instructions, onClose }: { name: string; instructions: string[]; onClose: () => void }) {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+
+  return (
+    <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(150)} style={styles.sheetBackdrop}>
+      <View
+        accessibilityViewIsModal
+        style={[styles.sheet, { backgroundColor: theme.background, paddingBottom: insets.bottom + Spacing.three }]}>
+        <View style={styles.sheetHeader}>
+          <View style={styles.sheetTitle}>
+            <ThemedText type="eyebrow" themeColor="textSecondary">
+              How to do it
+            </ThemedText>
+            <ThemedText type="subtitle" accessibilityRole="header">
+              {name}
+            </ThemedText>
+          </View>
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel="Close instructions"
+            hitSlop={Spacing.two}
+            onPress={onClose}
+            style={[styles.sheetClose, { backgroundColor: theme.backgroundElement }]}>
+            <Icon name={{ ios: 'xmark', android: 'close' }} size={18} color="textSecondary" />
+          </PressableScale>
+        </View>
+        <ScrollView contentContainerStyle={styles.sheetContent}>
+          <InstructionList instructions={instructions} />
+        </ScrollView>
+      </View>
+    </Animated.View>
   );
 }
 
@@ -457,17 +633,29 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: Spacing.two,
   },
+  target: {
+    position: 'absolute',
+    left: Spacing.screen,
+    bottom: Spacing.three,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one + Spacing.half,
+    paddingHorizontal: Spacing.twoAndHalf,
+    paddingVertical: Spacing.one + Spacing.half,
+    borderRadius: Radius.full,
+    boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)',
+  },
+  targetDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
   status: {
     paddingHorizontal: Spacing.screen,
     paddingTop: Spacing.three,
-    gap: Spacing.three,
+    gap: Spacing.twoAndHalf,
   },
-  page: {
-    paddingHorizontal: Spacing.screen,
-    paddingVertical: Spacing.three,
-    gap: Spacing.three,
-  },
-  stimulus: {
+  name: {
     gap: Spacing.half,
   },
   footer: {
@@ -490,59 +678,122 @@ const styles = StyleSheet.create({
   tags: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: Spacing.two,
+    gap: Spacing.one + Spacing.half,
   },
-  pageContent: {
-    gap: Spacing.three,
-  },
-  timer: {
+  ringSpace: {
+    flex: 1,
+    minHeight: RING_MIN + Spacing.two,
     alignItems: 'center',
-    gap: Spacing.two,
+    justifyContent: 'center',
+  },
+  ringSvg: {
+    transform: [{ rotate: '-90deg' }],
+  },
+  ringCenter: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   timerLabel: {
-    height: 16,
-    marginBottom: -Spacing.two,
-  },
-  clockRow: {
-    alignSelf: 'stretch',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    height: 18,
   },
   clock: {
-    fontSize: 64,
-    lineHeight: 72,
-    letterSpacing: -2,
+    fontSize: 56,
+    lineHeight: 62,
+    letterSpacing: -1.5,
   },
-  timeoutButton: {
-    position: 'absolute',
-    right: 0,
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: Spacing.twoAndHalf,
-    borderRadius: Radius.full,
-  },
-  progress: {
-    alignSelf: 'stretch',
+  clockSmall: {
+    fontSize: 40,
+    lineHeight: 46,
   },
   controls: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
     alignItems: 'center',
+    gap: Spacing.five,
   },
   control: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  controlLarge: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+  },
+  controlBorder: {
+    borderWidth: 1,
+  },
+  textButtons: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: Spacing.four,
+  },
+  textButton: {
+    minHeight: 36,
+    justifyContent: 'center',
+  },
+  upNext: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.twoAndHalf,
+    padding: Spacing.two,
+    borderRadius: Radius.large,
+  },
+  upNextPhoto: {
+    width: 56,
+    height: 42,
+    borderRadius: Radius.medium,
+  },
+  upNextText: {
+    flex: 1,
+  },
+  upNextTime: {
+    paddingRight: Spacing.two,
+    fontVariant: ['tabular-nums'],
+  },
+  sheetBackdrop: {
+    ...StyleSheet.absoluteFill,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(0, 0, 0, 0.4)',
+  },
+  sheet: {
+    maxHeight: '75%',
+    borderTopLeftRadius: Radius.xl,
+    borderTopRightRadius: Radius.xl,
+    paddingTop: Spacing.four,
+  },
+  sheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.three,
+    paddingHorizontal: Spacing.screen,
+    paddingBottom: Spacing.three,
+  },
+  sheetTitle: {
+    flex: 1,
+    gap: Spacing.half,
+  },
+  sheetClose: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sheetContent: {
+    paddingHorizontal: Spacing.screen,
+    paddingBottom: Spacing.three,
   },
   disabled: {
     opacity: 0.3,
   },
   stillGlow: {
     ...StyleSheet.absoluteFill,
-    borderRadius: 32,
+    borderRadius: 26,
     opacity: 0.3,
     transform: [{ scale: 1.3 }],
   },
@@ -558,7 +809,7 @@ const cssStyles = css.create({
   },
   glow: {
     ...StyleSheet.absoluteFill,
-    borderRadius: 32,
+    borderRadius: 26,
     animationName: {
       from: { opacity: 0.6, transform: [{ scale: 1 }] },
       to: { opacity: 0, transform: [{ scale: 1.7 }] },

@@ -124,7 +124,7 @@ export default function MobilityTestScreen() {
   // Runs after the re-render that lifts the prevention above, so this navigation isn't blocked.
   useEffect(() => {
     if (leaving === 'cancel') router.back();
-    if (leaving === 'done') router.dismissTo('/dashboard');
+    if (leaving === 'done') router.dismissTo('/progress');
   }, [leaving]);
 
   useEffect(() => {

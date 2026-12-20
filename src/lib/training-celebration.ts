@@ -1,5 +1,5 @@
 /**
- * Remembers the last day whose first session was celebrated on the Dashboard, so the celebration
+ * Remembers the last day whose first session was celebrated on Today, so the celebration
  * plays once per day rather than every time the tab is opened. This is about this phone rather than
  * your data, so it lives in the key-value store and isn't part of backups.
  */
