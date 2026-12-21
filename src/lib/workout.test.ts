@@ -12,6 +12,7 @@ import { FLEXIBILITY_TESTS } from '@/data/mobility-tests';
 import { isDoneInSets, SET_COUNT_OPTIONS, SET_SECONDS_OPTIONS } from '@/lib/sets-preference';
 
 import {
+  baseHoldSeconds,
   buildFocusWorkout,
   buildWindDownWorkout,
   buildWorkout,
@@ -124,16 +125,20 @@ describe('buildWorkout with sets off', () => {
     }
   });
 
-  it('uses 1 or 2 minute holds, and 1 minute for one-minute-only and two-sided exercises', () => {
+  it('uses 30 second, 1 minute, or 2 minute holds, respecting thirtySecondHold, oneMinuteOnly, and twoSided', () => {
     let twoMinutes = 0;
+    let thirtySeconds = 0;
     for (let i = 0; i < RUNS; i++) {
       for (const step of buildWorkout(22)) {
-        expect([60, 120]).toContain(step.durationSeconds);
+        expect([30, 60, 120]).toContain(step.durationSeconds);
         if (step.durationSeconds === 120) twoMinutes++;
-        if (step.exercise.oneMinuteOnly || step.exercise.twoSided) expect(step.durationSeconds).toBe(60);
+        if (step.durationSeconds === 30) thirtySeconds++;
+        if (step.exercise.thirtySecondHold) expect(step.durationSeconds).toBe(30);
+        else if (step.exercise.oneMinuteOnly || step.exercise.twoSided) expect(step.durationSeconds).toBe(60);
       }
     }
     expect(twoMinutes).toBeGreaterThan(0);
+    expect(thirtySeconds).toBeGreaterThan(0);
   });
 
   it('does each exercise once', () => {
@@ -147,10 +152,10 @@ describe('buildWorkout with sets off', () => {
 describe('buildWorkout with sets on', () => {
   const RUNS = 200;
 
-  it.each(SET_SECONDS_OPTIONS)('holds every set for %i seconds, and exercises not in sets for a minute', (setSeconds) => {
+  it.each(SET_SECONDS_OPTIONS)('holds every set for %i seconds, and exercises not in sets for their base hold', (setSeconds) => {
     for (let i = 0; i < RUNS; i++) {
       for (const step of buildWorkout(22, EXERCISES, { ...SETS_OPTIONS, setSeconds })) {
-        expect(step.durationSeconds).toBe(step.exercise.setsOffByDefault ? 60 : setSeconds);
+        expect(step.durationSeconds).toBe(step.exercise.setsOffByDefault ? baseHoldSeconds(step.exercise) : setSeconds);
       }
     }
   });
@@ -180,9 +185,10 @@ describe('buildWorkout with sets on', () => {
   });
 
   it('has fewer exercises than with sets off', () => {
-    for (let i = 0; i < RUNS; i++) {
-      expect(exercisesInOrder(buildWorkout(22, EXERCISES, SETS_OPTIONS)).length).toBeLessThan(15);
-    }
+    const average = (options: RoutineOptions) =>
+      Array.from({ length: RUNS }, () => exercisesInOrder(buildWorkout(22, EXERCISES, options)).length)
+        .reduce((sum, count) => sum + count, 0) / RUNS;
+    expect(average(SETS_OPTIONS)).toBeLessThan(average(ONE_HOLD_OPTIONS));
   });
 
   it('fits more exercises in with shorter sets', () => {
@@ -261,18 +267,24 @@ describe('exercises not done in sets', () => {
   });
 
   it.each(MODES.filter(([, options]) => options.sets && !options.exerciseSets))(
-    'are one 1-minute hold by default, with %s',
+    'are one base hold (30s or 1m) by default, with %s',
     (_, options) => {
       for (const id of ONE_MINUTE_IDS) {
-        expect(exerciseSteps(byId(id), 22 * 60, options)).toEqual([{ exercise: byId(id), durationSeconds: 60 }]);
+        expect(exerciseSteps(byId(id), 22 * 60, options)).toEqual([
+          { exercise: byId(id), durationSeconds: baseHoldSeconds(byId(id)) },
+        ]);
       }
     }
   );
 
-  it('do a two-sided exercise for 1 minute per side, whatever the set length', () => {
+  it('do a two-sided 30-second exercise for 30 seconds per side, whatever the set length', () => {
+    expect(exerciseSteps(byId('neck-side-stretch'), 22 * 60, { ...THREE_SETS, setSeconds: 60 })).toEqual([
+      { exercise: byId('neck-side-stretch'), durationSeconds: 30, side: 1 },
+      { exercise: byId('neck-side-stretch'), durationSeconds: 30, side: 2 },
+    ]);
     expect(exerciseSteps(byId('neck-side-stretch'), 22 * 60, { ...THREE_SETS, setSeconds: 30 })).toEqual([
-      { exercise: byId('neck-side-stretch'), durationSeconds: 60, side: 1 },
-      { exercise: byId('neck-side-stretch'), durationSeconds: 60, side: 2 },
+      { exercise: byId('neck-side-stretch'), durationSeconds: 30, side: 1 },
+      { exercise: byId('neck-side-stretch'), durationSeconds: 30, side: 2 },
     ]);
   });
 
@@ -290,7 +302,8 @@ describe('exercises not done in sets', () => {
       new Set(Array.from({ length: 200 }, () => exerciseSteps(byId(id), 22 * 60).map((step) => step.durationSeconds).join()));
     expect(durations('cat-cow')).toEqual(new Set(['60']));
     expect(durations('puppy-pose')).toEqual(new Set(['60', '120']));
-    expect(durations('neck-side-stretch')).toEqual(new Set(['60,60']));
+    expect(durations('wrist-rocks')).toEqual(new Set(['30']));
+    expect(durations('neck-side-stretch')).toEqual(new Set(['30,30']));
   });
 });
 

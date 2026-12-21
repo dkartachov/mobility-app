@@ -135,18 +135,20 @@ export type Exercise = {
   easterEgg?: { photo: ImageSource; caption: string };
   /** Shown in place of the photo on the exercise and workout screens. */
   animation?: Clip3D;
+  /** With sets off: always held for 30 seconds (per side) in generated workouts, never 1 or 2 minutes. Also 30s when not done in sets. */
+  thirtySecondHold?: boolean;
   /** With sets off: always held for 1 minute in generated workouts, never 2. */
   oneMinuteOnly?: boolean;
   /**
    * With the sets setting on, not done in sets unless turned on for it on the exercises in sets screen:
-   * one 1-minute hold (per side), whatever number and length of sets is chosen in Settings. For flows,
-   * resting poses, and small joint, neck and warm-up moves, where more sets add little. Sets off
-   * doesn't look at it (see `oneMinuteOnly`).
+   * one 1-minute hold (or 30 seconds for `thirtySecondHold`), per side, whatever number and length of
+   * sets is chosen in Settings. For flows, resting poses, and small joint, neck and warm-up moves,
+   * where more sets add little. Sets off doesn't look at it (see `oneMinuteOnly`, `thirtySecondHold`).
    */
   setsOffByDefault?: boolean;
   /**
-   * Done on each side in turn: 1 minute per side with sets off; with sets on, a set per side,
-   * alternating sides when there are several sets.
+   * Done on each side in turn: 1 minute (or 30 seconds for `thirtySecondHold`) per side with sets off;
+   * with sets on, a set per side, alternating sides when there are several sets.
    */
   twoSided?: boolean;
   /** Moved through continuously rather than held still. Passive otherwise. */
@@ -408,6 +410,7 @@ const ALL_EXERCISES: Exercise[] = [
     photo: require('@/assets/images/exercises/manual-extensor-forearm-stretch.png'),
     animation: MANUAL_EXTENSOR_FOREARM_STRETCH_3D,
     twoSided: true,
+    thirtySecondHold: true,
     setsOffByDefault: true,
   },
   {
@@ -611,6 +614,7 @@ const ALL_EXERCISES: Exercise[] = [
     animation: ANKLE_MOBILIZATION_3D,
     twoSided: true,
     active: true,
+    thirtySecondHold: true,
     setsOffByDefault: true,
   },
   {
@@ -627,6 +631,7 @@ const ALL_EXERCISES: Exercise[] = [
     photo: require('@/assets/images/exercises/manual-flexor-forearm-stretch.png'),
     animation: MANUAL_FLEXOR_FOREARM_STRETCH_3D,
     twoSided: true,
+    thirtySecondHold: true,
     setsOffByDefault: true,
   },
   {
@@ -642,6 +647,7 @@ const ALL_EXERCISES: Exercise[] = [
     ],
     photo: require('@/assets/images/exercises/kneeling-wrist-stretch.png'),
     animation: KNEELING_WRIST_STRETCH_3D,
+    thirtySecondHold: true,
     setsOffByDefault: true,
   },
   {
@@ -658,7 +664,7 @@ const ALL_EXERCISES: Exercise[] = [
     photo: require('@/assets/images/exercises/wrist-rocks.png'),
     animation: WRIST_ROCKS_3D,
     active: true,
-    oneMinuteOnly: true,
+    thirtySecondHold: true,
     setsOffByDefault: true,
   },
   {
@@ -675,7 +681,7 @@ const ALL_EXERCISES: Exercise[] = [
     photo: require('@/assets/images/exercises/finger-tendon-glides.png'),
     animation: FINGER_TENDON_GLIDES_3D,
     active: true,
-    oneMinuteOnly: true,
+    thirtySecondHold: true,
     setsOffByDefault: true,
   },
   {
@@ -839,6 +845,7 @@ const ALL_EXERCISES: Exercise[] = [
     photo: require('@/assets/images/exercises/neck-side-stretch.png'),
     animation: NECK_SIDE_STRETCH_3D,
     twoSided: true,
+    thirtySecondHold: true,
     setsOffByDefault: true,
   },
   {
@@ -891,6 +898,7 @@ const ALL_EXERCISES: Exercise[] = [
     photo: require('@/assets/images/exercises/cross-body-shoulder-stretch.png'),
     animation: CROSS_BODY_SHOULDER_STRETCH_3D,
     twoSided: true,
+    thirtySecondHold: true,
     setsOffByDefault: true,
   },
   {
@@ -908,6 +916,7 @@ const ALL_EXERCISES: Exercise[] = [
     photo: require('@/assets/images/exercises/overhead-triceps-stretch.png'),
     animation: OVERHEAD_TRICEPS_STRETCH_3D,
     twoSided: true,
+    thirtySecondHold: true,
     setsOffByDefault: true,
   },
   {
@@ -1183,6 +1192,7 @@ const ALL_EXERCISES: Exercise[] = [
     photo: require('@/assets/images/exercises/lying-knee-hug.png'),
     animation: LYING_KNEE_HUG_3D,
     twoSided: true,
+    thirtySecondHold: true,
     setsOffByDefault: true,
   },
   {

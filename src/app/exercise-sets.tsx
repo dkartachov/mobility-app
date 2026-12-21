@@ -18,8 +18,8 @@ import { haptic } from '@/lib/haptics';
 import { isDoneInSets, resetExerciseSets, setExerciseInSets, useSetsPreference } from '@/lib/sets-preference';
 
 /**
- * For the sets setting: which exercises routines do in sets, ticked, and which as one 1-minute
- * hold. Every exercise A to Z, with a search, the ones changed from their default marked, and a way
+ * For the sets setting: which exercises routines do in sets, ticked, and which as one 30-second or
+ * 1-minute hold. Every exercise A to Z, with a search, the ones changed from their default marked, and a way
  * back to the defaults. Opened from the Sets screen.
  */
 export default function ExerciseSetsScreen() {
@@ -57,7 +57,7 @@ export default function ExerciseSetsScreen() {
             title="Exercises in sets"
           />
           <ThemedText type="small" themeColor="textSecondary">
-            Ticked exercises are done in sets. The rest are one 1-minute hold, per side for two-sided ones.
+            Ticked exercises are done in sets. The rest are one hold (30 seconds or 1 minute), per side for two-sided ones.
           </ThemedText>
           <View>
             <TextField
