@@ -6886,10 +6886,10 @@ const SP_FEET = {
   rightFoot: { at: [0, ANKLE_Y, SP_FOOT_Z] as Vec3, toward: [1, 0, 0] as Vec3, pole: [1, 0, 0] as Vec3 },
   leftFoot: { at: [0, ANKLE_Y, -SP_FOOT_Z] as Vec3, toward: [1, 0, 0] as Vec3, pole: [1, 0, 0] as Vec3 },
 };
-/** Full depth: hips hinged past horizontal with a long back, weight shifted slightly back over the heels. */
-const SP_FOLD = { lean: 132, spine: 12, neck: 8, hipsBack: 22 };
+/** Full depth: hips hinged just past horizontal with a long back, stopping once the palms plant and the elbows bend slightly. */
+const SP_FOLD = { lean: 106, spine: 10, neck: 8, hipsBack: 18 };
 /** Where each palm plants on the floor between the feet, at shoulder width. */
-const SP_HAND_X = 32;
+const SP_HAND_X = 46;
 const SP_HAND_Z = SKELETON.shoulder;
 /** Straight arm reach kept just shy of locking so the elbow bends smoothly as the hands touch down. */
 const SP_ARM_MAX = SKELETON.upperArm + SKELETON.forearm - 2;

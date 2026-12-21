@@ -4282,12 +4282,14 @@ describe('3D clips', () => {
         expect(angleAt(leg[0], leg[1], leg[2])).toBeGreaterThan(170);
       }
     }
-    // Folded (still frame): torso hinged past horizontal, hands planted on the floor between the feet.
+    // Folded (still frame): torso hinged past horizontal, hands planted on the floor between the feet with elbows slightly bent.
     const folded = solvePose(clip.keyframes[clip.stillFrame].pose);
-    expect(folded.spine[folded.spine.length - 1][1]).toBeLessThan(folded.spine[0][1] - 60);
+    expect(folded.spine[folded.spine.length - 1][1]).toBeLessThan(folded.spine[0][1] - 30);
     for (const arm of [folded.rightArm, folded.leftArm]) {
       expect(arm[2][1]).toBeLessThan(15);
       expect(Math.abs(arm[2][2])).toBeLessThan(folded.rightLeg[2][2] - 50);
+      expect(angleAt(arm[0], arm[1], arm[2])).toBeGreaterThan(125);
+      expect(angleAt(arm[0], arm[1], arm[2])).toBeLessThan(165);
     }
     expect(longestHold(clip)).toBeGreaterThanOrEqual(3000);
     // One draw order all the way through, and the head stays a plain circle without a nose popping in.
