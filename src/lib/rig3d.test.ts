@@ -88,6 +88,7 @@ import {
   REVERSE_TABLETOP_3D,
   KNEELING_WRIST_STRETCH_3D,
   STANDING_FORWARD_FOLD_3D,
+  STANDING_PANCAKE_3D,
   THREE_LEGGED_DOWNWARD_FACING_DOG_3D,
 } from '@/data/exercise-animations-3d';
 import { FLEXIBILITY_TESTS } from '@/data/mobility-tests';
@@ -566,6 +567,7 @@ describe('3D clips', () => {
       'seated-pike-stretch',
       'three-legged-downward-facing-dog',
       'standing-forward-fold',
+      'standing-pancake',
       'kneeling-wrist-stretch',
       'floor-angels',
       'reverse-tabletop',
@@ -4263,5 +4265,39 @@ describe('3D clips', () => {
     expect(order.indexOf('leftArm')).toBeLessThan(order.indexOf('leftLeg'));
     expect(order).not.toContain('leftArm+hand');
     expect(order.indexOf('rightArm+hand')).toBeGreaterThan(order.indexOf('rightLeg'));
+  });
+
+  it('keeps the feet planted wide with straight legs, hinges from the hips with a long back until the hands plant between the feet, and holds one draw order in standing pancake', () => {
+    const clip = STANDING_PANCAKE_3D;
+    const skeletons = samples(clip).map(solvePose);
+    const start = skeletons[0];
+    // Wide straddle stance: feet well over a leg's length apart.
+    expect(start.rightLeg[2][2] - start.leftLeg[2][2]).toBeGreaterThan(SKELETON.thigh + SKELETON.shin);
+    for (const { rightLeg, leftLeg } of skeletons) {
+      // Feet stay planted on the floor where they started and both legs stay straight.
+      expect(distance(rightLeg[2], start.rightLeg[2])).toBeCloseTo(0);
+      expect(distance(leftLeg[2], start.leftLeg[2])).toBeCloseTo(0);
+      for (const leg of [rightLeg, leftLeg]) {
+        expect(leg[2][1]).toBeLessThan(15);
+        expect(angleAt(leg[0], leg[1], leg[2])).toBeGreaterThan(170);
+      }
+    }
+    // Folded (still frame): torso hinged past horizontal, hands planted on the floor between the feet with elbows slightly bent.
+    const folded = solvePose(clip.keyframes[clip.stillFrame].pose);
+    expect(folded.spine[folded.spine.length - 1][1]).toBeLessThan(folded.spine[0][1] - 30);
+    for (const arm of [folded.rightArm, folded.leftArm]) {
+      expect(arm[2][1]).toBeLessThan(15);
+      expect(Math.abs(arm[2][2])).toBeLessThan(folded.rightLeg[2][2] - 50);
+      expect(angleAt(arm[0], arm[1], arm[2])).toBeGreaterThan(125);
+      expect(angleAt(arm[0], arm[1], arm[2])).toBeLessThan(165);
+    }
+    expect(longestHold(clip)).toBeGreaterThanOrEqual(3000);
+    // One draw order all the way through, and the head stays a plain circle without a nose popping in.
+    const orders = new Set(drawOrders(clip));
+    expect(orders.size).toBe(1);
+    const view = viewOf(clip.camera);
+    for (let t = 0; t <= durationOf(clip); t += 10) {
+      expect(frameAt(clip, view, t).slots.find((slot) => slot.part === 'head')!.d.split('Z').filter((piece) => piece !== '')).toHaveLength(1);
+    }
   });
 });

@@ -76,6 +76,7 @@ const {
   THREAD_THE_NEEDLE_3D,
   SQUAT_TO_STAND_3D,
   STANDING_FORWARD_FOLD_3D,
+  STANDING_PANCAKE_3D,
   THREE_LEGGED_DOWNWARD_FACING_DOG_3D,
   WINDSHIELD_WIPERS_WITH_KNEE_LIFT_3D,
   WORLDS_GREATEST_STRETCH_3D,
@@ -1080,6 +1081,21 @@ const ALL_EXERCISES: Exercise[] = [
     animation: STANDING_FORWARD_FOLD_3D,
   },
   {
+    id: 'standing-pancake',
+    name: 'Standing pancake',
+    stimulus: 'Inner thighs, hamstrings and lower back',
+    areas: ['hips', 'hamstrings'],
+    trains: ['hip-abduction', 'sit-and-reach'],
+    position: 'standing',
+    instructions: [
+      'Stand with your feet wide apart and your legs straight, toes pointing forward or slightly in',
+      'Hinge at your hips with a long back and place your hands on the floor between your feet',
+      'Let your chest sink toward the floor and hold',
+    ],
+    photo: require('@/assets/images/exercises/standing-pancake.png'),
+    animation: STANDING_PANCAKE_3D,
+  },
+  {
     id: 'pyramid-stretch',
     name: 'Pyramid stretch',
     stimulus: 'Hamstrings, calves and hips',
@@ -1404,6 +1420,7 @@ export const WIND_DOWN_EXERCISE_IDS = [
   'seated-pike-stretch',
   'sleeper-stretch',
   'standing-forward-fold',
+  'standing-pancake',
   // Gentle mobility
   'cat-cow',
   'finger-tendon-glides',

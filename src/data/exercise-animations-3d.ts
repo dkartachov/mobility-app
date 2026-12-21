@@ -6876,3 +6876,85 @@ export const WORLDS_GREATEST_STRETCH_3D: Clip3D = {
     { ms: 200, pose: WGS_LUNGE },
   ],
 };
+
+// --- Standing pancake: wide straddle with straight legs, hinging from the hips with a long back until the hands plant between the feet ---
+
+/** Feet planted wide apart in a straddle, straight legs kept just shy of locking. */
+const SP_FOOT_Z = 108;
+const SP_LEG = SKELETON.thigh + SKELETON.shin - 0.5;
+const SP_FEET = {
+  rightFoot: { at: [0, ANKLE_Y, SP_FOOT_Z] as Vec3, toward: [1, 0, 0] as Vec3, pole: [1, 0, 0] as Vec3 },
+  leftFoot: { at: [0, ANKLE_Y, -SP_FOOT_Z] as Vec3, toward: [1, 0, 0] as Vec3, pole: [1, 0, 0] as Vec3 },
+};
+/** Full depth: hips hinged just past horizontal with a long back, stopping once the palms plant and the elbows bend slightly. */
+const SP_FOLD = { lean: 106, spine: 10, neck: 8, hipsBack: 18 };
+/** Where each palm plants on the floor between the feet, at shoulder width. */
+const SP_HAND_X = 46;
+const SP_HAND_Z = SKELETON.shoulder;
+/** Straight arm reach kept just shy of locking so the elbow bends smoothly as the hands touch down. */
+const SP_ARM_MAX = SKELETON.upperArm + SKELETON.forearm - 2;
+
+const standingPancakeAt = (t: number): Pose3 => {
+  const hipsX = -SP_FOLD.hipsBack * t;
+  const legDz = SP_FOOT_Z - SKELETON.hip;
+  const pelvisY = ANKLE_Y + Math.sqrt(SP_LEG * SP_LEG - legDz * legDz - hipsX * hipsX);
+  const body: Pose3 = {
+    pelvis: [hipsX, pelvisY, 0],
+    lean: SP_FOLD.lean * t,
+    spine: { flex: SP_FOLD.spine * t },
+    neck: { flex: SP_FOLD.neck * t },
+    pins: SP_FEET,
+  };
+  const skeleton = solvePose(body);
+  const hand = (side: 1 | -1): Pin => {
+    const shoulder = side === 1 ? skeleton.rightArm[0] : skeleton.leftArm[0];
+    const planted: Vec3 = [SP_HAND_X, WRIST_Y, side * SP_HAND_Z];
+    const hang: Vec3 = [shoulder[0] + 4, shoulder[1] - SP_ARM_MAX, shoulder[2] + side * 6];
+    // Turn the arms smoothly from hanging at the sides toward the spot on the floor, reaching at full
+    // arm's length until the shoulder comes close enough for the palms to plant and stay put.
+    const aim = Math.min(1, t / 0.45);
+    const desired = mix3(hang, planted, aim);
+    const dist = distance(shoulder, desired);
+    const at = dist > SP_ARM_MAX ? toward(shoulder, desired, SP_ARM_MAX) : desired;
+    // Rotate the hand from hanging straight down to fingers pointing forward as it nears the floor.
+    const floorBlend = Math.max(0, Math.min(1, (80 - (at[1] - WRIST_Y)) / 80));
+    const towardDir = turnToward([0, -1, 0], [1, 0, 0], floorBlend);
+    const pole: Vec3 = [-1, 0.25 * floorBlend, side * (0.2 + 0.15 * floorBlend)];
+    return { at, toward: towardDir, pole };
+  };
+  return {
+    ...body,
+    pins: { ...SP_FEET, rightHand: hand(1), leftHand: hand(-1) },
+  };
+};
+
+const SP_UP = standingPancakeAt(0);
+const SP_DOWN = standingPancakeAt(1);
+const SP_STEPS = 24;
+
+export const STANDING_PANCAKE_3D: Clip3D = {
+  view: '3d',
+  // Three-quarter front view, slightly above, so both the wide straddle stance and the long-back
+  // forward hinge with hands planted between the feet read clearly.
+  camera: { yaw: 58, pitch: 14 },
+  // The face tips down toward the floor partway through, so keep the head plain rather than letting
+  // a nose appear and vanish.
+  nose: false,
+  highlight: ['rightLeg', 'leftLeg'],
+  // The near arm hangs in front of the near thigh standing and stays clear of the leg and head once
+  // folded, so lock their order to prevent swaps as the torso hinges forward.
+  behind: [
+    ['rightLeg', 'rightArm'],
+    ['head', 'rightArm'],
+    ['rightLeg', 'head'],
+  ],
+  stillFrame: 1 + SP_STEPS,
+  keyframes: [
+    { ms: 0, pose: SP_UP },
+    { ms: 500, pose: SP_UP },
+    ...alongArc(2400, SP_STEPS, standingPancakeAt),
+    { ms: 3500, pose: SP_DOWN },
+    ...alongArc(2400, SP_STEPS, (t) => standingPancakeAt(1 - t)),
+  ],
+};
+
