@@ -88,10 +88,11 @@ export function filterExercises({ positions, equipment, types }: WorkoutFilters)
 }
 
 /**
- * How routines are built. With `sets` off (the default), each exercise is one hold: 1 or 2 minutes
- * (1 for `oneMinuteOnly` exercises), or 1 minute per side for two-sided ones. With `sets` on, each
- * exercise done in sets (see `isDoneInSets` and `exerciseSets`) is done in `setCount` sets of
- * `setSeconds` per side, and the rest in one 1-minute hold per side.
+ * How routines are built. With `sets` off (the default), each exercise is one hold: 30 seconds for
+ * `thirtySecondHold` exercises, 1 minute for `oneMinuteOnly` and two-sided ones, or 1 or 2 minutes
+ * otherwise. With `sets` on, each exercise done in sets (see `isDoneInSets` and `exerciseSets`) is
+ * done in `setCount` sets of `setSeconds` per side, and the rest in one hold (30 seconds or 1 minute)
+ * per side.
  */
 export type RoutineOptions = { sets: boolean; setSeconds: number; setCount: number; exerciseSets?: ExerciseSets };
 
@@ -100,12 +101,18 @@ export const ONE_HOLD_OPTIONS: RoutineOptions = { sets: false, setSeconds: 60, s
 /** With sets off, 2-minute holds are rarer than 1-minute ones. */
 const TWO_MINUTE_CHANCE = 0.25;
 
+/** The base single-hold duration for `exercise` when it isn't done in sets. */
+export function baseHoldSeconds(exercise: Exercise) {
+  return exercise.thirtySecondHold ? 30 : 60;
+}
+
 /**
- * The shortest step a routine from `library` is built from: a set when any of it is done in sets, a
- * minute otherwise.
+ * The shortest step a routine from `library` is built from: the smallest set or base hold across
+ * the library.
  */
 function stepUnit(options: RoutineOptions, library: readonly Exercise[]) {
-  return library.some((e) => inSets(e, options)) ? options.setSeconds : 60;
+  if (library.length === 0) return 60;
+  return Math.min(...library.map((e) => (inSets(e, options) ? options.setSeconds : baseHoldSeconds(e))));
 }
 
 /** Whether `exercise` is done in sets in routines built with `options`. */
@@ -115,7 +122,7 @@ function inSets(exercise: Exercise, options: RoutineOptions) {
 
 /** The shortest `exerciseSteps` can come to for `exercise`: one set or one hold, per side. */
 function shortestSeconds(exercise: Exercise, options: RoutineOptions) {
-  return (exercise.twoSided ? 2 : 1) * (inSets(exercise, options) ? options.setSeconds : 60);
+  return (exercise.twoSided ? 2 : 1) * (inSets(exercise, options) ? options.setSeconds : baseHoldSeconds(exercise));
 }
 
 /** Total length of `steps`, in seconds. */
@@ -133,16 +140,21 @@ export function exerciseSteps(
   options: RoutineOptions = ONE_HOLD_OPTIONS
 ): WorkoutStep[] {
   if (!inSets(exercise, options)) {
+    const holdSeconds = baseHoldSeconds(exercise);
     if (exercise.twoSided) {
       return [
-        { exercise, durationSeconds: 60, side: 1 },
-        { exercise, durationSeconds: 60, side: 2 },
+        { exercise, durationSeconds: holdSeconds, side: 1 },
+        { exercise, durationSeconds: holdSeconds, side: 2 },
       ];
     }
-    // With sets on, an exercise not done in sets is always a minute.
+    // With sets on, an exercise not done in sets keeps its base hold (30s or 60s).
     const twoMinutes =
-      !options.sets && secondsLeft >= 120 && !exercise.oneMinuteOnly && Math.random() < TWO_MINUTE_CHANCE;
-    return [{ exercise, durationSeconds: twoMinutes ? 120 : 60 }];
+      !options.sets &&
+      secondsLeft >= 120 &&
+      !exercise.oneMinuteOnly &&
+      !exercise.thirtySecondHold &&
+      Math.random() < TWO_MINUTE_CHANCE;
+    return [{ exercise, durationSeconds: twoMinutes ? 120 : holdSeconds }];
   }
 
   const sides = exercise.twoSided ? 2 : 1;
@@ -198,11 +210,23 @@ function buildSeconds(
     let candidates = notPrevious(unused);
     // Prefer an unused exercise that fits in the time left, then a reused one, rather than overshooting it.
     const fits = (e: Exercise) => shortestSeconds(e, options) <= remaining;
-    if (!candidates.every(fits)) {
-      const fitting = candidates.filter(fits);
-      const anyFitting = notPrevious(library).filter(fits);
-      if (fitting.length > 0) candidates = fitting;
-      else if (anyFitting.length > 0) candidates = anyFitting;
+    // If picking a 30s one-sided exercise would leave a 30s remainder (mod 60) with no other 30s
+    // one-sided exercise available to close it, avoid stranding the tail.
+    const canFillTail = (e: Exercise) => {
+      const after = remaining - shortestSeconds(e, options);
+      if (after <= 0 || after % 60 === 0) return true;
+      return library.some((other) => other !== e && shortestSeconds(other, options) % 60 !== 0);
+    };
+    const fitsAndSafe = (e: Exercise) => fits(e) && canFillTail(e);
+    if (!candidates.every(fitsAndSafe)) {
+      const safeUnused = candidates.filter(fitsAndSafe);
+      const safeAny = notPrevious(library).filter(fitsAndSafe);
+      const fittingUnused = candidates.filter(fits);
+      const fittingAny = notPrevious(library).filter(fits);
+      if (safeUnused.length > 0) candidates = safeUnused;
+      else if (safeAny.length > 0) candidates = safeAny;
+      else if (fittingUnused.length > 0) candidates = fittingUnused;
+      else if (fittingAny.length > 0) candidates = fittingAny;
     }
     const exercise = pickExercise(candidates, ratings);
     unused = unused.filter((e) => e !== exercise);
@@ -253,7 +277,7 @@ export function buildFocusWorkout(
   if (areas.length === 0) return buildWorkout(minutes, allExercises, options, ratings);
   const library = withoutDisliked(allExercises, ratings);
   // Shares are worked out in whole steps (minutes, or sets when exercises are done in sets), so the parts add up.
-  const unit = stepUnit(options, library);
+  const unit = options.sets && library.some((e) => inSets(e, options)) ? options.setSeconds : 60;
   const roundTo = (seconds: number) => Math.round(seconds / unit) * unit;
   const ceilTo = (seconds: number) => Math.ceil(seconds / unit) * unit;
   const total = minutes * 60;

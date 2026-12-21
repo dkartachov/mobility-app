@@ -32,7 +32,7 @@ export type ExerciseSets = Readonly<Record<string, boolean>>;
 
 /**
  * How routines are built: `setCount` sets of `setSeconds` per side for each exercise done in sets
- * (see `isDoneInSets`), and one 1-minute hold per side for the rest; or with `enabled` off, one hold each.
+ * (see `isDoneInSets`), and one hold (30 seconds or 1 minute) per side for the rest; or with `enabled` off, one hold each.
  * `setRestSeconds` is the rest between sets of a one-sided exercise.
  */
 export type SetsPreference = {
