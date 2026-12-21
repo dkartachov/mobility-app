@@ -42,6 +42,7 @@ describe('exercises in sets screen', () => {
     expect(screen.getAllByRole('checkbox').map((checkbox) => checkbox.props.accessibilityLabel)).toEqual([
       'Active pancake',
       'Pancake',
+      'Standing pancake',
     ]);
     await search('nothing like it');
     expect(screen.getByText('No exercises match "nothing like it".')).toBeTruthy();
