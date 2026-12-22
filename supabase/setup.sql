@@ -36,3 +36,7 @@ create index if not exists feedback_rate_limits_user_created_idx
   on public.feedback_rate_limits (user_id, created_at desc);
 
 alter table public.feedback_rate_limits enable row level security;
+
+-- Newer Supabase projects don't auto-grant Data API table privileges on SQL-created tables, so
+-- explicitly grant the Edge Functions' service_role client access (anon/authenticated stay blocked).
+grant select, insert, delete on public.feedback_rate_limits to service_role;
