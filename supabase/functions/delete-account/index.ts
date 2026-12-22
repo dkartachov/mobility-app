@@ -47,6 +47,10 @@ Deno.serve(async (request) => {
         if (removeError) throw removeError;
       }
     }
+    // Best-effort cleanup of rate-limit logs; ignored if the table hasn't been created yet.
+    const { error: rateLimitError } = await admin.from('feedback_rate_limits').delete().eq('user_id', userId);
+    if (rateLimitError) console.warn('delete-account: rate-limit cleanup skipped', rateLimitError.message);
+
     // Last, so a failure before this leaves the account in place and the app can try again.
     const { error: deleteError } = await admin.auth.admin.deleteUser(userId);
     if (deleteError) throw deleteError;

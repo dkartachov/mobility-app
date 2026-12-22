@@ -50,4 +50,13 @@ describe('sendFeedback', () => {
 
     await expect(sendFeedback({ kind: 'general', message: 'Hi' })).rejects.toThrow(/Check your connection/);
   });
+
+  it('throws a rate-limit message when the function returns 429', async () => {
+    mockInvoke.mockResolvedValueOnce({
+      data: null,
+      error: { message: 'Edge Function returned a non-2xx status code', context: { status: 429 } },
+    });
+
+    await expect(sendFeedback({ kind: 'general', message: 'Hi' })).rejects.toThrow(/try again later/i);
+  });
 });
