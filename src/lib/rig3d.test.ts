@@ -49,6 +49,7 @@ import {
   SHOULDER_PASS_THROUGH_CURLS_3D,
   SIDE_LYING_EXTERNAL_ROTATION_3D,
   SLEEPER_STRETCH_3D,
+  THE_BALLERINA_3D,
   THE_SAGITTARIUS_3D,
   THREAD_THE_NEEDLE_3D,
   WINDSHIELD_WIPERS_WITH_KNEE_LIFT_3D,
@@ -4298,6 +4299,46 @@ describe('3D clips', () => {
     const view = viewOf(clip.camera);
     for (let t = 0; t <= durationOf(clip); t += 10) {
       expect(frameAt(clip, view, t).slots.find((slot) => slot.part === 'head')!.d.split('Z').filter((piece) => piece !== '')).toHaveLength(1);
+    }
+  });
+
+  it('keeps the front foot and perpendicular back knee planted on the floor, drops the pelvis with an upright torso, and holds one draw order in the ballerina', () => {
+    const clip = THE_BALLERINA_3D;
+    const skeletons = samples(clip).map(solvePose);
+    const start = skeletons[0];
+    // At the top of the lunge the front knee is close to 90° and the back knee is at 90°.
+    expect(angleAt(start.rightLeg[0], start.rightLeg[1], start.rightLeg[2])).toBeGreaterThan(82);
+    expect(angleAt(start.rightLeg[0], start.rightLeg[1], start.rightLeg[2])).toBeLessThan(98);
+    for (const { spine, rightLeg, leftLeg, rightArm, leftArm } of skeletons) {
+      // Front foot and back knee/ankle stay planted on the floor where they started.
+      expect(distance(rightLeg[2], start.rightLeg[2])).toBeCloseTo(0);
+      expect(distance(leftLeg[1], start.leftLeg[1])).toBeLessThan(0.5);
+      expect(distance(leftLeg[2], start.leftLeg[2])).toBeCloseTo(0);
+      expect(rightLeg[2][1]).toBeLessThan(15);
+      expect(leftLeg[1][1]).toBeLessThan(15);
+      expect(leftLeg[2][1]).toBeLessThan(15);
+      // Back knee stays perpendicular (90°) with the shin lying straight back along -x.
+      expect(angleAt(leftLeg[0], leftLeg[1], leftLeg[2])).toBeCloseTo(90, 0);
+      expect(leftLeg[1][0] - leftLeg[2][0]).toBeGreaterThan(SKELETON.shin - 1);
+      // Torso stays upright and hands stay at waist height beside the pelvis.
+      const chest = spine[spine.length - 1];
+      expect(chest[1] - spine[0][1]).toBeGreaterThan(SKELETON.torso - 5);
+      for (const arm of [rightArm, leftArm]) {
+        expect(arm[2][1] - spine[0][1]).toBeGreaterThan(35);
+        expect(arm[2][1] - spine[0][1]).toBeLessThan(60);
+      }
+    }
+    // Bottom (still frame): pelvis drops well down toward the floor compared to the top.
+    const bottom = solvePose(clip.keyframes[clip.stillFrame].pose);
+    expect(start.spine[0][1] - bottom.spine[0][1]).toBeGreaterThan(40);
+    // One draw order all the way through, with the far (front) leg kept behind the torso and a steady nose.
+    const orders = new Set(drawOrders(clip));
+    expect(orders.size).toBe(1);
+    const [order] = [...orders].map((o) => o.split(' '));
+    expect(order.indexOf('rightLeg')).toBeLessThan(order.indexOf('torso'));
+    const view = viewOf(clip.camera);
+    for (let t = 0; t <= durationOf(clip); t += 10) {
+      expect(frameAt(clip, view, t).slots.find((slot) => slot.part === 'head')!.d.split('Z').filter((piece) => piece !== '')).toHaveLength(2);
     }
   });
 });

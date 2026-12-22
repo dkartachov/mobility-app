@@ -72,6 +72,7 @@ const {
   SHOULDER_PASS_THROUGH_CURLS_3D,
   SIDE_LYING_EXTERNAL_ROTATION_3D,
   SLEEPER_STRETCH_3D,
+  THE_BALLERINA_3D,
   THE_SAGITTARIUS_3D,
   THREAD_THE_NEEDLE_3D,
   SQUAT_TO_STAND_3D,
@@ -1379,6 +1380,23 @@ const ALL_EXERCISES: Exercise[] = [
     active: true,
     oneMinuteOnly: true,
   },
+  {
+    id: 'the-ballerina',
+    name: 'The Ballerina',
+    stimulus: 'Inner thighs, groin and hips',
+    areas: ['hips'],
+    trains: ['hip-abduction'],
+    position: 'standing',
+    instructions: [
+      'Start in a half-kneeling lunge with your front leg bent 90° and foot flat on the floor',
+      'Turn your back leg out perpendicular to your front leg, back knee on the floor with your shin pointing straight back',
+      'Keep your torso upright with hands on your hips, slowly lower your pelvis toward the floor until you feel a deep inner-thigh stretch, then press back up and switch sides',
+    ],
+    photo: require('@/assets/images/exercises/the-ballerina.png'),
+    animation: THE_BALLERINA_3D,
+    twoSided: true,
+    active: true,
+  },
 ];
 
 /** All exercises, ordered alphabetically by name. */
@@ -1425,6 +1443,7 @@ export const WIND_DOWN_EXERCISE_IDS = [
   'cat-cow',
   'finger-tendon-glides',
   'open-book',
+  'the-ballerina',
   'thread-the-needle',
   'wrist-rocks',
 ] as const;

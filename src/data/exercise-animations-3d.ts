@@ -6958,3 +6958,71 @@ export const STANDING_PANCAKE_3D: Clip3D = {
   ],
 };
 
+// --- The Ballerina: half kneeling with the back leg turned out perpendicular to the front leg, lowering the pelvis toward the floor and rising back up ---
+
+/** The back knee rests on the floor out to the left side, with its shin flat behind it so the back leg stays perpendicular to the front leg. */
+const BALLERINA_BACK_KNEE: Vec3 = [0, ANKLE_Y, -90];
+const BALLERINA_BACK_ANKLE: Vec3 = [-SKELETON.shin, ANKLE_Y, BALLERINA_BACK_KNEE[2]];
+const BALLERINA_FRONT_ANKLE: Vec3 = [100, ANKLE_Y, 10];
+/** Back thigh angle from vertical: upright at the top of the lunge, abducted wide at the bottom of the drop. */
+const BALLERINA_THIGH_ANGLE = { top: 24, bottom: 66 };
+const BALLERINA_LEAN = 4;
+
+/**
+ * This far into the drop, from 0 (high lunge) to 1 (pelvis lowered toward the floor). The back knee
+ * stays planted on the floor with its shin pointing straight back, so the pelvis moves along an arc
+ * of radius `SKELETON.thigh` around that knee: sinking downward while shifting slightly toward the
+ * front foot. Both hands rest on the waist with the torso upright.
+ */
+const ballerinaAt = (t: number): Pose3 => {
+  const angle = radians(mix(BALLERINA_THIGH_ANGLE.top, BALLERINA_THIGH_ANGLE.bottom, t));
+  const leftHipY = ANKLE_Y + SKELETON.thigh * Math.cos(angle);
+  const leftHipZ = BALLERINA_BACK_KNEE[2] + SKELETON.thigh * Math.sin(angle);
+  const pelvis: Vec3 = [0, leftHipY, leftHipZ + SKELETON.hip];
+  // Point the back knee's pole from the hip-ankle midpoint straight at the planted knee so it never drifts.
+  const backPole: Vec3 = [
+    SKELETON.shin / 2,
+    -(leftHipY - ANKLE_Y) / 2,
+    -(leftHipZ - BALLERINA_BACK_KNEE[2]) / 2,
+  ];
+  const waistHand = (side: 1 | -1): Pin => {
+    const base = handOnWaist([pelvis[0], pelvis[1], 0], side, BALLERINA_LEAN);
+    return { ...base, at: [base.at[0], base.at[1], pelvis[2] + base.at[2]] };
+  };
+  return {
+    pelvis,
+    lean: BALLERINA_LEAN,
+    neck: { flex: -BALLERINA_LEAN },
+    pins: {
+      rightFoot: { at: BALLERINA_FRONT_ANKLE, toward: [1, 0, 0], pole: [1, 0.4, 0.1] },
+      leftFoot: { at: BALLERINA_BACK_ANKLE, toward: [-1, 0, 0], pole: backPole },
+      rightHand: waistHand(1),
+      leftHand: waistHand(-1),
+    },
+  };
+};
+
+const BALLERINA_TOP = ballerinaAt(0);
+const BALLERINA_BOTTOM = ballerinaAt(1);
+const BALLERINA_STEPS = 12;
+
+export const THE_BALLERINA_3D: Clip3D = {
+  view: '3d',
+  // Front-left three-quarter view from slightly above, so the 90° angle between the front leg
+  // and the perpendicular back leg on the floor, plus the vertical pelvis drop, all read clearly.
+  camera: { yaw: 108, pitch: 22 },
+  highlight: ['rightLeg', 'leftLeg'],
+  // The front leg comes off the far hip; keep it behind the pelvis all the way through so it
+  // doesn't jump over the torso or near arm near the top of the lunge.
+  behind: [['rightLeg', 'torso']],
+  stillFrame: BALLERINA_STEPS,
+  keyframes: [
+    { ms: 0, pose: BALLERINA_TOP },
+    ...alongArc(1600, BALLERINA_STEPS, ballerinaAt),
+    { ms: 400, pose: BALLERINA_BOTTOM },
+    ...alongArc(1600, BALLERINA_STEPS, (t) => ballerinaAt(1 - t)),
+    { ms: 400, pose: BALLERINA_TOP },
+  ],
+};
+
+
