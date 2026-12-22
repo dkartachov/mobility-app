@@ -177,7 +177,7 @@ Signed-in users can send feedback from Settings (Help & about, Send feedback), a
 
 The app calls the `send-feedback` Edge Function, which checks the session, enforces a per-user rate limit (5 submissions per rolling hour via the `feedback_rate_limits` table in `supabase/setup.sql`), and emails the report to the developer with the user's email as Reply-To so you can answer them directly. The SMTP settings under Authentication only send Auth emails (the sign-in codes), so the function sends mail itself:
 
-- **Resend (recommended for production):** set `RESEND_API_KEY` and `FEEDBACK_TO` (plus optional `FEEDBACK_FROM`, which defaults to `Plié feedback <noreply@hogos.dev>`):
+- **Resend (recommended for production):** set `RESEND_API_KEY` and `FEEDBACK_TO` (plus optional `FEEDBACK_FROM`, which defaults to `Plie feedback <noreply@hogos.dev>`):
 
   ```bash
   supabase secrets set RESEND_API_KEY=re_xxxxxxxx FEEDBACK_TO=you@example.com

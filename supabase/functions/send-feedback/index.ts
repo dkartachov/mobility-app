@@ -2,7 +2,7 @@
 // Deploy with `supabase functions deploy send-feedback` after setting email secrets:
 //   Resend (recommended for production):
 //     supabase secrets set RESEND_API_KEY=re_... FEEDBACK_TO=you@example.com
-//     (optional: FEEDBACK_FROM="Plié feedback <noreply@hogos.dev>")
+//     (optional: FEEDBACK_FROM="Plie feedback <noreply@hogos.dev>")
 //   Gmail fallback:
 //     supabase secrets set GMAIL_USER=you@gmail.com GMAIL_APP_PASSWORD=<16-character app password>
 // SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
@@ -27,7 +27,7 @@ const MAX_MESSAGE = 2000;
 const MAX_FIELD = 100;
 const RATE_LIMIT_MAX = 5;
 const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000;
-const DEFAULT_RESEND_FROM = 'Plié feedback <noreply@hogos.dev>';
+const DEFAULT_RESEND_FROM = 'Plie feedback <noreply@hogos.dev>';
 
 function respond(body: unknown, status: number) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -126,7 +126,7 @@ Deno.serve(async (request) => {
   if (kind === 'general' && !message) return respond({ error: 'Write a message' }, 400);
 
   const details: string[] = [];
-  let subject = '[Plié] Feedback';
+  let subject = '[Plie] Feedback';
   if (kind !== 'general') {
     const id = field(kind === 'exercise' ? body.exerciseId : body.testId);
     const name = field(kind === 'exercise' ? body.exerciseName : body.testName) || id;
@@ -134,7 +134,7 @@ Deno.serve(async (request) => {
     const side = kind === 'test' ? field(body.side) : '';
     const reading = kind === 'test' ? field(body.reading) : '';
     const label = SUBJECT_LABELS[kind];
-    subject = `[Plié] ${label} report: ${name}${side ? ` (${side})` : ''} — ${REASONS[reason]}`;
+    subject = `[Plie] ${label} report: ${name}${side ? ` (${side})` : ''} — ${REASONS[reason]}`;
     details.push(`${label}: ${name} (${id})`, `Reason: ${REASONS[reason]}`);
     if (side) details.push(`Side: ${side}`);
     if (reading) details.push(`Reading on screen: ${reading}`);
@@ -179,7 +179,7 @@ Deno.serve(async (request) => {
         auth: { user: gmail, pass: password },
       });
       await transport.sendMail({
-        from: `Plié feedback <${gmail}>`,
+        from: `Plie feedback <${gmail}>`,
         to: gmail,
         // Replying in Gmail answers the user directly.
         replyTo: user.email ?? undefined,
