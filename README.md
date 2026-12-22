@@ -148,7 +148,7 @@ Right after signing in, the app restores the latest backup if there is one, behi
 
 The root layout gates the app with `Stack.Protected`. Expo Router shows any route not listed in the layout to everyone, so every new screen must be added there; `src/routes.test.ts` fails if one is missing.
 
-The publishable key ships in the app, so anyone who extracts it can sign up with an inbox they control and upload to their own folder. They can't read or change anyone else's data (the policies check the folder against the user ID), but they could fill the bucket. Bucket limits (50 MB per file, binary only) and Supabase's email rate limits bound that; watch storage usage in the dashboard. If it's abused, the next step is gating sign-up behind invite codes (an Edge Function that trades a code for a session, with sign-ups turned off).
+The publishable key ships in the app, so anyone who extracts it can sign up with an inbox they control and upload to their own folder. They can't read or change anyone else's data (the policies check the folder against the user ID), but they could fill the bucket. Bucket limits (10 MB per file, binary only) and Supabase's email rate limits bound that; watch storage usage in the dashboard. If it's abused, the next step is gating sign-up behind invite codes (an Edge Function that trades a code for a session, with sign-ups turned off).
 
 Separate buckets mean a bug that sent the dev build to the production bucket would still only reach that user's own folder there.
 
@@ -175,14 +175,21 @@ Settings showing the last backup, and Account & backup any error, is also how yo
 
 Signed-in users can send feedback from Settings (Help & about, Send feedback), and report a problem from a flag button in two places: with an exercise during a workout or warm-up, which pauses it first, and with a flexibility test while measuring, in the header. All three open `src/app/feedback.tsx`. A report picks a reason with optional details. Exercises offer caused pain, instructions unclear, video doesn't match, too hard, too easy and other. Tests offer measurement seems wrong, phone measuring didn't work, instructions unclear, can't get into position, caused pain, video doesn't match and other, and the email also gives the side and the reading on screen. General feedback is a message. Phones used offline, and builds without Supabase settings, don't show any of these buttons.
 
-The app calls the `send-feedback` Edge Function, which checks the session and emails the report to your Gmail inbox, with the user's email as Reply-To so you can answer them directly. The SMTP settings under Authentication only send Auth emails (the sign-in codes), so the function connects to Gmail itself, on port 465: Edge Functions can't connect out on 25 or 587. Gmail allows about 500 emails a day.
+The app calls the `send-feedback` Edge Function, which checks the session, enforces a per-user rate limit (5 submissions per rolling hour via the `feedback_rate_limits` table in `supabase/setup.sql`), and emails the report to the developer with the user's email as Reply-To so you can answer them directly. The SMTP settings under Authentication only send Auth emails (the sign-in codes), so the function sends mail itself:
 
-To set it up, with a Gmail [app password](https://myaccount.google.com/apppasswords) (the same kind the Auth SMTP settings use):
+- **Resend (recommended for production):** set `RESEND_API_KEY` and `FEEDBACK_TO` (plus optional `FEEDBACK_FROM`, which defaults to `Plie feedback <noreply@hogos.dev>`):
 
-```bash
-supabase secrets set GMAIL_USER=you@gmail.com GMAIL_APP_PASSWORD=xxxxxxxxxxxxxxxx
-supabase functions deploy send-feedback
-```
+  ```bash
+  supabase secrets set RESEND_API_KEY=re_xxxxxxxx FEEDBACK_TO=you@example.com
+  supabase functions deploy send-feedback
+  ```
+
+- **Gmail fallback:** if `RESEND_API_KEY` is not set, it connects to Gmail on port 465 (Edge Functions can't connect out on 25 or 587). Gmail allows about 500 emails a day. Set up with a Gmail [app password](https://myaccount.google.com/apppasswords):
+
+  ```bash
+  supabase secrets set GMAIL_USER=you@gmail.com GMAIL_APP_PASSWORD=xxxxxxxxxxxxxxxx
+  supabase functions deploy send-feedback
+  ```
 
 Then send yourself one from Settings to check it arrives. If it doesn't, the function's logs in the Supabase dashboard say why.
 

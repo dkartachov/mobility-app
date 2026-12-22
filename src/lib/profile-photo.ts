@@ -1,5 +1,9 @@
 import { Directory, File, Paths } from 'expo-file-system';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
+
+/** Maximum width/height in pixels for saved profile photos, keeping cloud backups small. */
+export const MAX_PROFILE_PHOTO_SIZE = 512;
 
 /**
  * Picked photos are copied into the app's document directory because picker URIs point at
@@ -20,7 +24,7 @@ export function profilePhotoUri(fileName: string | null) {
   return file.exists ? file.uri : null;
 }
 
-/** Opens the photo library and returns the new file name, or null if cancelled. */
+/** Opens the photo library, resizes the image to at most 512px JPEG, and returns the new file name. */
 export async function pickProfilePhoto(): Promise<string | null> {
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: 'images',
@@ -30,10 +34,22 @@ export async function pickProfilePhoto(): Promise<string | null> {
   });
   if (result.canceled) return null;
 
-  const source = new File(result.assets[0].uri);
-  const extension = source.extension || '.jpg';
+  const asset = result.assets[0];
+  const context = ImageManipulator.manipulate(asset.uri, {
+    maxWidth: MAX_PROFILE_PHOTO_SIZE,
+    maxHeight: MAX_PROFILE_PHOTO_SIZE,
+  });
+  if (asset.width > MAX_PROFILE_PHOTO_SIZE || asset.height > MAX_PROFILE_PHOTO_SIZE) {
+    context.resize(
+      asset.width >= asset.height ? { width: MAX_PROFILE_PHOTO_SIZE } : { height: MAX_PROFILE_PHOTO_SIZE }
+    );
+  }
+  const rendered = await context.renderAsync();
+  const resized = await rendered.saveAsync({ compress: 0.8, format: SaveFormat.JPEG });
+
+  const source = new File(resized.uri);
   // A unique name per pick, so expo-image doesn't show a cached copy of the old photo.
-  const fileName = `avatar-${Date.now()}${extension}`;
+  const fileName = `avatar-${Date.now()}.jpg`;
 
   photoDir.create({ intermediates: true, idempotent: true });
   await source.copy(new File(photoDir, fileName));

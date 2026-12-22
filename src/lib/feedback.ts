@@ -76,5 +76,11 @@ export async function sendFeedback(feedback: Feedback) {
       platform: `${Platform.OS} ${Platform.Version}`,
     },
   });
-  if (error) throw new Error("Couldn't send your feedback. Check your connection and try again.");
+  if (error) {
+    const status = (error as { context?: { status?: number } }).context?.status;
+    if (status === 429) {
+      throw new Error("You've sent a lot of feedback recently. Please try again later.");
+    }
+    throw new Error("Couldn't send your feedback. Check your connection and try again.");
+  }
 }
