@@ -2,7 +2,16 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { createTestDb } from '@/test-utils/sqlite';
 
-import { getMobilityScore, getTestHistory, getTestSchedule, logMobilityTest, RETEST_INTERVAL_DAYS } from './mobility-tests';
+import {
+  FIRST_RETEST_DAYS,
+  getMobilityScore,
+  getTestHistory,
+  getTestSchedule,
+  logMobilityTest,
+  MOVING_RETEST_DAYS,
+  resolveOverallChange,
+  STEADY_RETEST_DAYS,
+} from './mobility-tests';
 
 describe('mobility tests', () => {
   let db: SQLiteDatabase;
@@ -14,10 +23,16 @@ describe('mobility tests', () => {
   afterEach(() => jest.useRealTimers());
 
   it('is due right away before the first test', async () => {
-    expect(await getTestSchedule(db)).toEqual({ lastTestDate: null, nextTestDate: null, daysUntilNext: 0, isDue: true });
+    expect(await getTestSchedule(db)).toEqual({
+      lastTestDate: null,
+      nextTestDate: null,
+      daysUntilNext: 0,
+      isDue: true,
+      intervalDays: FIRST_RETEST_DAYS,
+    });
   });
 
-  it(`is due again ${RETEST_INTERVAL_DAYS} days after the latest test`, async () => {
+  it(`is due again ${FIRST_RETEST_DAYS} days after the first test`, async () => {
     await logMobilityTest(db, new Date(2026, 8, 1, 9));
     await logMobilityTest(db, new Date(2026, 9, 1, 9));
 
@@ -27,6 +42,7 @@ describe('mobility tests', () => {
       nextTestDate: '2026-10-31',
       daysUntilNext: 10,
       isDue: false,
+      intervalDays: FIRST_RETEST_DAYS,
     });
 
     jest.useFakeTimers({ now: new Date(2026, 9, 31, 12) });
@@ -34,6 +50,35 @@ describe('mobility tests', () => {
 
     jest.useFakeTimers({ now: new Date(2026, 10, 15, 12) });
     expect(await getTestSchedule(db)).toMatchObject({ daysUntilNext: 0, isDue: true });
+  });
+
+  it(`spaces retests to ${MOVING_RETEST_DAYS} days after a real overall change and ${STEADY_RETEST_DAYS} days when steady`, async () => {
+    // 1st scored test -> 30 days.
+    await logMobilityTest(db, new Date(2026, 6, 1, 9), [{ exerciseId: 'sit-and-reach', side: null, value: 1.75, unit: 'cm' }]);
+    jest.useFakeTimers({ now: new Date(2026, 6, 11, 12) });
+    expect(await getTestSchedule(db)).toMatchObject({
+      lastTestDate: '2026-07-01',
+      nextTestDate: '2026-07-31',
+      intervalDays: FIRST_RETEST_DAYS,
+    });
+
+    // 2nd scored test with a big real jump -> 60 days.
+    await logMobilityTest(db, new Date(2026, 7, 1, 9), [{ exerciseId: 'sit-and-reach', side: null, value: 11.55, unit: 'cm' }]);
+    jest.useFakeTimers({ now: new Date(2026, 7, 11, 12) });
+    expect(await getTestSchedule(db)).toMatchObject({
+      lastTestDate: '2026-08-01',
+      nextTestDate: '2026-09-30',
+      intervalDays: MOVING_RETEST_DAYS,
+    });
+
+    // 3rd scored test within measurement error of the 2nd -> 90 days.
+    await logMobilityTest(db, new Date(2026, 9, 1, 9), [{ exerciseId: 'sit-and-reach', side: null, value: 12, unit: 'cm' }]);
+    jest.useFakeTimers({ now: new Date(2026, 9, 11, 12) });
+    expect(await getTestSchedule(db)).toMatchObject({
+      lastTestDate: '2026-10-01',
+      nextTestDate: '2026-12-30',
+      intervalDays: STEADY_RETEST_DAYS,
+    });
   });
 
   it('saves every measurement with the test', async () => {
@@ -75,12 +120,43 @@ describe('mobility tests', () => {
       areas: { hamstrings: expect.closeTo(84.13, 2), ankles: null },
       overall: expect.closeTo(84.13, 2),
       previous: { areas: { hamstrings: expect.closeTo(50, 5), ankles: null }, overall: expect.closeTo(50, 5) },
+      sinceFirst: null,
+    });
+  });
+
+  it('falls back to the first test when recent change is within noise but cumulative progress is real', async () => {
+    // Gradual improvements: each step is small, but test 1 -> test 4 is clearly real.
+    await logMobilityTest(db, new Date(2026, 0, 5, 9), [{ exerciseId: 'sit-and-reach', side: null, value: 1.75, unit: 'cm' }]);
+    await logMobilityTest(db, new Date(2026, 2, 5, 9), [{ exerciseId: 'sit-and-reach', side: null, value: 5.5, unit: 'cm' }]);
+    await logMobilityTest(db, new Date(2026, 4, 5, 9), [{ exerciseId: 'sit-and-reach', side: null, value: 9.0, unit: 'cm' }]);
+    await logMobilityTest(db, new Date(2026, 6, 5, 9), [{ exerciseId: 'sit-and-reach', side: null, value: 11.55, unit: 'cm' }]);
+
+    const score = (await getMobilityScore(db))!;
+    expect(score.changes?.overall?.real).toBe(false);
+    expect(score.sinceFirst).toMatchObject({ date: '2026-01-05', change: { points: 34, real: true } });
+    expect(resolveOverallChange(score)).toEqual({
+      change: score.sinceFirst!.change,
+      fromFirst: '2026-01-05',
+    });
+  });
+
+  it('keeps no real change when neither recent nor first-test change is real', async () => {
+    await logMobilityTest(db, new Date(2026, 0, 5, 9), [{ exerciseId: 'sit-and-reach', side: null, value: 1.75, unit: 'cm' }]);
+    await logMobilityTest(db, new Date(2026, 2, 5, 9), [{ exerciseId: 'sit-and-reach', side: null, value: 2.0, unit: 'cm' }]);
+    await logMobilityTest(db, new Date(2026, 4, 5, 9), [{ exerciseId: 'sit-and-reach', side: null, value: 2.25, unit: 'cm' }]);
+
+    const score = (await getMobilityScore(db))!;
+    expect(score.changes?.overall?.real).toBe(false);
+    expect(score.sinceFirst?.change.real).toBe(false);
+    expect(resolveOverallChange(score)).toEqual({
+      change: score.changes!.overall!,
+      fromFirst: null,
     });
   });
 
   it('has no previous score after only one test with results', async () => {
     await logMobilityTest(db, new Date(2026, 9, 1, 9), [{ exerciseId: 'sit-and-reach', side: null, value: 11.55, unit: 'cm' }]);
-    expect(await getMobilityScore(db)).toMatchObject({ overall: expect.closeTo(84.13, 2), previous: null });
+    expect(await getMobilityScore(db)).toMatchObject({ overall: expect.closeTo(84.13, 2), previous: null, sinceFirst: null });
   });
 
   it('lists every test with results, newest first, each compared with the one before', async () => {

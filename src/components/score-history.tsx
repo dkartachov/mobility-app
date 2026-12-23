@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Radius, Spacing } from '@/constants/theme';
-import { formatScoreChange, SCORE_AREAS, type ScoreArea, type ScoreChange } from '@/data/mobility-score';
+import { compareScores, formatScoreChange, SCORE_AREAS, type ScoreArea, type ScoreChange } from '@/data/mobility-score';
 import type { PastTest } from '@/db/mobility-tests';
 import { useTheme } from '@/hooks/use-theme';
 import { addDays, formatDateKey, formatShortDate, todayKey } from '@/lib/dates';
@@ -12,6 +12,7 @@ import { haptic } from '@/lib/haptics';
 import { Card } from './card';
 import { Chip } from './chip';
 import { Icon } from './icon';
+import { ScoreChangePill } from './pill';
 import { PressableScale } from './pressable-scale';
 import { ScoreHistoryChart } from './score-history-chart';
 import { ScrollView } from './scroll-view';
@@ -63,6 +64,9 @@ export function ScoreHistory({ tests }: { tests: PastTest[] }) {
   const selected = charted.find((test) => test.id === selectedId) ?? charted[0];
   const seriesLabel = SERIES.find(({ id }) => id === series)!.label;
   const hasAnyScore = tests.some((test) => scoreIn(test, series) !== null);
+  const rangeStartTest = charted.length >= 2 ? charted[charted.length - 1] : null;
+  const rangeChanges = rangeStartTest ? compareScores(charted[0], rangeStartTest) : null;
+  const rangeChange = rangeChanges ? (series === 'overall' ? rangeChanges.overall : rangeChanges.areas[series]) : null;
 
   return (
     <View style={styles.history}>
@@ -81,6 +85,15 @@ export function ScoreHistory({ tests }: { tests: PastTest[] }) {
         {selected ? (
           <>
             <TestRow test={selected} series={series} />
+            {rangeChange && rangeStartTest && (
+              <View style={styles.rangeSummary}>
+                <ScoreChangePill
+                  change={rangeChange}
+                  suffix={` since ${formatShortDate(rangeStartTest.date)}`}
+                  explainable
+                />
+              </View>
+            )}
             <ScoreHistoryChart
               points={points}
               selectedId={selected.id}
@@ -225,6 +238,9 @@ const styles = StyleSheet.create({
   empty: {
     textAlign: 'center',
     paddingVertical: Spacing.five,
+  },
+  rangeSummary: {
+    alignItems: 'flex-start',
   },
   ranges: {
     flexDirection: 'row',

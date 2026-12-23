@@ -2,11 +2,17 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { normAt } from '@/data/mobility-score';
 import { FLEXIBILITY_TESTS } from '@/data/mobility-tests';
-import { addDays, todayKey } from '@/lib/dates';
+import { addDays, daysBetween, todayKey } from '@/lib/dates';
 import { createTestDb } from '@/test-utils/sqlite';
 
 import { addDevMobilityTestResults, DEV_RESULT_SPREAD, makeDevTestDue } from './dev';
-import { getMobilityScore, getTestSchedule, RETEST_INTERVAL_DAYS } from './mobility-tests';
+import {
+  FIRST_RETEST_DAYS,
+  getMobilityScore,
+  getTestSchedule,
+  MOVING_RETEST_DAYS,
+  STEADY_RETEST_DAYS,
+} from './mobility-tests';
 
 describe('addDevMobilityTestResults', () => {
   let db: SQLiteDatabase;
@@ -18,20 +24,23 @@ describe('addDevMobilityTestResults', () => {
   it('keeps earlier tests, a retest apart, ending today', async () => {
     for (let i = 0; i < 3; i++) await addDevMobilityTestResults(db);
 
-    const dates = await db.getAllAsync<{ local_date: string }>('SELECT local_date FROM mobility_tests ORDER BY taken_at');
-    expect(dates.map((d) => d.local_date)).toEqual([
-      addDays(todayKey(), -2 * RETEST_INTERVAL_DAYS),
-      addDays(todayKey(), -RETEST_INTERVAL_DAYS),
-      todayKey(),
-    ]);
+    const dates = (
+      await db.getAllAsync<{ local_date: string }>('SELECT local_date FROM mobility_tests ORDER BY taken_at')
+    ).map((d) => d.local_date);
+    expect(dates).toHaveLength(3);
+    expect(dates[2]).toBe(todayKey());
+    expect(daysBetween(dates[0], dates[1])).toBe(FIRST_RETEST_DAYS);
+    expect([MOVING_RETEST_DAYS, STEADY_RETEST_DAYS]).toContain(daysBetween(dates[1], dates[2]));
   });
 
   it('makes today test day without losing results', async () => {
     await addDevMobilityTestResults(db);
+    await addDevMobilityTestResults(db);
+    const { intervalDays } = await getTestSchedule(db);
     await makeDevTestDue(db);
 
     expect(await getTestSchedule(db)).toMatchObject({
-      lastTestDate: addDays(todayKey(), -RETEST_INTERVAL_DAYS),
+      lastTestDate: addDays(todayKey(), -intervalDays),
       isDue: true,
     });
     expect(await getMobilityScore(db)).not.toBeNull();

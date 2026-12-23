@@ -15,7 +15,6 @@ import {
   makeDevTestDue,
   reachAllMilestones,
 } from '@/db/dev';
-import { RETEST_INTERVAL_DAYS } from '@/db/mobility-tests';
 import { resetAllData } from '@/db/reset';
 import { useStats } from '@/db/sessions';
 import { formatDuration } from '@/lib/dates';
@@ -113,7 +112,7 @@ export function DevTools() {
           <SettingsRow title="Log a test today" tone="tint" onPress={() => addDevMobilityTest(db)} />
           <SettingsRow
             title="Make up test results"
-            subtitle={`Earlier tests move back ${RETEST_INTERVAL_DAYS} days`}
+            subtitle="Shifts earlier tests back one retest interval"
             tone="tint"
             onPress={() => addDevMobilityTestResults(db)}
           />
