@@ -49,6 +49,7 @@ import {
   SHOULDER_PASS_THROUGH_CURLS_3D,
   SIDE_LYING_EXTERNAL_ROTATION_3D,
   SLEEPER_STRETCH_3D,
+  THE_BALLERINA_3D,
   THE_SAGITTARIUS_3D,
   THREAD_THE_NEEDLE_3D,
   WINDSHIELD_WIPERS_WITH_KNEE_LIFT_3D,
@@ -4293,6 +4294,46 @@ describe('3D clips', () => {
     }
     expect(longestHold(clip)).toBeGreaterThanOrEqual(3000);
     // One draw order all the way through, and the head stays a plain circle without a nose popping in.
+    const orders = new Set(drawOrders(clip));
+    expect(orders.size).toBe(1);
+    const view = viewOf(clip.camera);
+    for (let t = 0; t <= durationOf(clip); t += 10) {
+      expect(frameAt(clip, view, t).slots.find((slot) => slot.part === 'head')!.d.split('Z').filter((piece) => piece !== '')).toHaveLength(1);
+    }
+  });
+
+  it('starts in a lunge, externally rotates the back shin 90° into position, drops the hips with an upright torso, and holds one draw order in the ballerina', () => {
+    const clip = THE_BALLERINA_3D;
+    const skeletons = samples(clip).map(solvePose);
+    const start = skeletons[0];
+    // Starts in a standard half-kneeling lunge: front knee near 90°, back shin pointing straight back (-x).
+    expect(angleAt(start.rightLeg[0], start.rightLeg[1], start.rightLeg[2])).toBeGreaterThan(80);
+    expect(angleAt(start.rightLeg[0], start.rightLeg[1], start.rightLeg[2])).toBeLessThan(105);
+    expect(start.leftLeg[1][0] - start.leftLeg[2][0]).toBeGreaterThan(SKELETON.shin - 1);
+    for (const { spine, rightLeg, leftLeg, rightArm, leftArm } of skeletons) {
+      // Front foot and back knee stay planted on the floor where they started.
+      expect(distance(rightLeg[2], start.rightLeg[2])).toBeCloseTo(0);
+      expect(distance(leftLeg[1], start.leftLeg[1])).toBeLessThan(1);
+      expect(rightLeg[2][1]).toBeLessThan(15);
+      expect(leftLeg[1][1]).toBeLessThan(15);
+      // Torso stays upright and hands stay at waist height beside the pelvis.
+      const chest = spine[spine.length - 1];
+      expect(chest[1] - spine[0][1]).toBeGreaterThan(SKELETON.torso - 5);
+      for (const arm of [rightArm, leftArm]) {
+        expect(arm[2][1] - spine[0][1]).toBeGreaterThan(35);
+        expect(arm[2][1] - spine[0][1]).toBeLessThan(60);
+      }
+    }
+    // Back foot starts on the floor, lifts smoothly off the ground during the rotation, and lands flat before dropping.
+    expect(start.leftLeg[2][1]).toBeLessThan(15);
+    expect(Math.max(...skeletons.map((s) => s.leftLeg[2][1]))).toBeGreaterThan(25);
+    // Bottom (still frame): back shin externally rotated 90° across (+z), flat on the floor, and pelvis dropped well down.
+    const bottom = solvePose(clip.keyframes[clip.stillFrame].pose);
+    expect(bottom.leftLeg[2][1]).toBeLessThan(15);
+    expect(angleAt(bottom.leftLeg[0], bottom.leftLeg[1], bottom.leftLeg[2])).toBeCloseTo(90, 0);
+    expect(bottom.leftLeg[2][2] - bottom.leftLeg[1][2]).toBeGreaterThan(SKELETON.shin - 1);
+    expect(start.spine[0][1] - bottom.spine[0][1]).toBeGreaterThan(35);
+    // One draw order all the way through, and the head stays a plain circle from this rear-three-quarter view.
     const orders = new Set(drawOrders(clip));
     expect(orders.size).toBe(1);
     const view = viewOf(clip.camera);
