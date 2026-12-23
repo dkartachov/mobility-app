@@ -7015,6 +7015,13 @@ const BALLERINA_BOTTOM = ballerinaAt(1, 90);
 const BALLERINA_ROTATE_STEPS = 10;
 const BALLERINA_STEPS = 12;
 
+const BALLERINA_REP: Keyframe3[] = [
+  ...alongArc(1600, BALLERINA_STEPS, (t) => ballerinaAt(t, 90)),
+  { ms: 400, pose: BALLERINA_BOTTOM },
+  ...alongArc(1600, BALLERINA_STEPS, (t) => ballerinaAt(1 - t, 90)),
+  { ms: 300, pose: BALLERINA_TOP },
+];
+
 export const THE_BALLERINA_3D: Clip3D = {
   view: '3d',
   // Rear-right three-quarter view from slightly above, so both the 90° external rotation sweep
@@ -7030,10 +7037,9 @@ export const THE_BALLERINA_3D: Clip3D = {
     { ms: 400, pose: BALLERINA_LUNGE },
     ...alongArc(1000, BALLERINA_ROTATE_STEPS, (t) => ballerinaAt(0, 90 * t)),
     { ms: 300, pose: BALLERINA_TOP },
-    ...alongArc(1600, BALLERINA_STEPS, (t) => ballerinaAt(t, 90)),
-    { ms: 400, pose: BALLERINA_BOTTOM },
-    ...alongArc(1600, BALLERINA_STEPS, (t) => ballerinaAt(1 - t, 90)),
-    { ms: 300, pose: BALLERINA_TOP },
+    ...BALLERINA_REP,
+    ...BALLERINA_REP,
+    ...BALLERINA_REP,
     ...alongArc(1000, BALLERINA_ROTATE_STEPS, (t) => ballerinaAt(0, 90 * (1 - t))),
   ],
 };
