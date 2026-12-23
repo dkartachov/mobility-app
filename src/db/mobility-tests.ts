@@ -5,6 +5,7 @@ import {
   mobilityScore,
   type Demographics,
   type MobilityScore,
+  type ScoreChange,
   type ScoreChanges,
   type ScoredResult,
 } from '@/data/mobility-score';
@@ -14,8 +15,12 @@ import { addDays, ageFromDateKey, daysBetween, toDateKey, todayKey, type DateKey
 import { getProfile } from './profile';
 import { useDbQuery } from './use-db-query';
 
-/** A flexibility test is due this many days after the previous one. */
-export const RETEST_INTERVAL_DAYS = 30;
+/** Days until the first retest, when early flexibility gains tend to show up fastest. */
+export const FIRST_RETEST_DAYS = 30;
+/** Days until the next retest when the latest overall score had a real change. */
+export const MOVING_RETEST_DAYS = 60;
+/** Days until the next retest when the latest overall score had no real change. */
+export const STEADY_RETEST_DAYS = 90;
 
 export type TestSchedule = {
   /** Day of the most recent test, `null` before the first one. */
@@ -25,6 +30,8 @@ export type TestSchedule = {
   /** 0 when a test is due. */
   daysUntilNext: number;
   isDue: boolean;
+  /** Current cadence in days (30, 60, or 90) used to schedule `nextTestDate`. */
+  intervalDays: number;
 };
 
 export type Measurement = {
@@ -57,15 +64,26 @@ export async function logMobilityTest(db: SQLiteDatabase, takenAt: Date, measure
 export async function getTestSchedule(db: SQLiteDatabase): Promise<TestSchedule> {
   const row = await db.getFirstAsync<{ last: string | null }>('SELECT MAX(local_date) AS last FROM mobility_tests');
   const lastTestDate = row?.last ?? null;
-  if (!lastTestDate) return { lastTestDate: null, nextTestDate: null, daysUntilNext: 0, isDue: true };
+  if (!lastTestDate) {
+    return { lastTestDate: null, nextTestDate: null, daysUntilNext: 0, isDue: true, intervalDays: FIRST_RETEST_DAYS };
+  }
 
-  const nextTestDate = addDays(lastTestDate, RETEST_INTERVAL_DAYS);
+  const [latest, previous] = await scoredTests(db, 2);
+  let intervalDays = FIRST_RETEST_DAYS;
+  if (latest && previous) {
+    const overall = compareScores(latest.score, previous.score).overall;
+    intervalDays = overall?.real ? MOVING_RETEST_DAYS : STEADY_RETEST_DAYS;
+  }
+
+  const nextTestDate = addDays(lastTestDate, intervalDays);
   const daysUntilNext = Math.max(0, daysBetween(todayKey(), nextTestDate));
-  return { lastTestDate, nextTestDate, daysUntilNext, isDue: daysUntilNext === 0 };
+  return { lastTestDate, nextTestDate, daysUntilNext, isDue: daysUntilNext === 0, intervalDays };
 }
 
+const SCORE_TABLES = ['mobility_tests', 'mobility_test_results', 'profile'];
+
 export function useTestSchedule() {
-  return useDbQuery(getTestSchedule, ['mobility_tests']);
+  return useDbQuery(getTestSchedule, SCORE_TABLES);
 }
 
 /** The latest score, with the one from the test before it to compare against. */
@@ -76,19 +94,51 @@ export type ScoreWithBaseline = MobilityScore & {
   changes: ScoreChanges | null;
 };
 
+/** Overall score change compared with the first scored test, when there are at least three. */
+export type FirstTestChange = {
+  change: ScoreChange;
+  date: DateKey;
+};
+
+export type LatestMobilityScore = ScoreWithBaseline & {
+  /** Overall change since the first scored test, when there are 3+ tests. */
+  sinceFirst: FirstTestChange | null;
+};
+
+/**
+ * The overall change to show on hero pills: since the last test when that's real, otherwise since
+ * the first test when that's real, otherwise the (within-noise) change since the last test.
+ */
+export function resolveOverallChange(score: LatestMobilityScore): {
+  change: ScoreChange;
+  fromFirst: DateKey | null;
+} | null {
+  const recent = score.changes?.overall ?? null;
+  if (!recent) return null;
+  if (recent.real) return { change: recent, fromFirst: null };
+  if (score.sinceFirst?.change.real) return { change: score.sinceFirst.change, fromFirst: score.sinceFirst.date };
+  return { change: recent, fromFirst: null };
+}
+
 /**
  * The score from the most recent test with results, `null` before there is one. Results are
  * compared with people of the profile's sex and the age the person was on the day of each test.
  */
-export async function getMobilityScore(db: SQLiteDatabase): Promise<ScoreWithBaseline | null> {
-  const [latest, previous] = await scoredTests(db, 2);
+export async function getMobilityScore(db: SQLiteDatabase): Promise<LatestMobilityScore | null> {
+  const tests = await scoredTests(db);
+  const [latest, previous] = tests;
   if (!latest) return null;
   const current = latest.score;
   const before = previous?.score ?? null;
-  return { ...current, previous: before, changes: before ? compareScores(current, before) : null };
+  const first = tests.length >= 3 ? tests[tests.length - 1] : null;
+  const firstOverall = first ? compareScores(current, first.score).overall : null;
+  return {
+    ...current,
+    previous: before,
+    changes: before ? compareScores(current, before) : null,
+    sinceFirst: first && firstOverall ? { change: firstOverall, date: first.date } : null,
+  };
 }
-
-const SCORE_TABLES = ['mobility_tests', 'mobility_test_results', 'profile'];
 
 export function useMobilityScore() {
   return useDbQuery(getMobilityScore, SCORE_TABLES);

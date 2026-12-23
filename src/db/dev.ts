@@ -9,7 +9,7 @@ import { METHOD_UNITS, TEST_STEPS } from '@/data/mobility-tests';
 import { addDays, daysBetween, todayKey } from '@/lib/dates';
 import { MILESTONE_HOURS, milestoneProgress } from '@/lib/milestones';
 
-import { getTestSchedule, logMobilityTest, RETEST_INTERVAL_DAYS } from './mobility-tests';
+import { FIRST_RETEST_DAYS, getTestSchedule, logMobilityTest } from './mobility-tests';
 import { getTotalSeconds, logSession } from './sessions';
 
 export async function addDevSession(db: SQLiteDatabase, durationSeconds: number, daysAgo = 0) {
@@ -91,8 +91,8 @@ function randomResults(previous: Map<string, number>) {
 
 /**
  * Logs a flexibility test today with made-up results, keeping every earlier test. Earlier tests
- * move back `RETEST_INTERVAL_DAYS` first, so repeated presses build a history of tests a retest
- * apart that ends today.
+ * move back by the current retest interval first, so repeated presses build a history of tests a
+ * retest apart that ends today.
  */
 export async function addDevMobilityTestResults(db: SQLiteDatabase) {
   const latest = await db.getAllAsync<{ exercise_id: string; side: string | null; value: number }>(
@@ -104,7 +104,8 @@ export async function addDevMobilityTestResults(db: SQLiteDatabase) {
      )`
   );
   const previous = new Map(latest.map((r) => [`${r.exercise_id}:${r.side}`, r.value]));
-  await moveDevMobilityTestsBack(db, RETEST_INTERVAL_DAYS);
+  const { intervalDays } = await getTestSchedule(db);
+  await moveDevMobilityTestsBack(db, intervalDays);
   await logMobilityTest(db, new Date(), randomResults(previous));
 }
 
@@ -121,18 +122,17 @@ async function moveDevMobilityTestsBack(db: SQLiteDatabase, days: number) {
 }
 
 /**
- * Makes today test day by moving every test back until the latest is exactly
- * `RETEST_INTERVAL_DAYS` ago, so their results and score stay. Without any tests, logs an empty
- * one that long ago.
+ * Makes today test day by moving every test back until the latest is exactly its current retest
+ * interval ago, so their results and score stay. Without any tests, logs an empty one that long ago.
  */
 export async function makeDevTestDue(db: SQLiteDatabase) {
-  const { lastTestDate } = await getTestSchedule(db);
+  const { lastTestDate, intervalDays } = await getTestSchedule(db);
   if (!lastTestDate) {
-    await addDevMobilityTest(db, RETEST_INTERVAL_DAYS);
+    await addDevMobilityTest(db, FIRST_RETEST_DAYS);
     return;
   }
   const daysAgo = daysBetween(lastTestDate, todayKey());
-  if (daysAgo < RETEST_INTERVAL_DAYS) await moveDevMobilityTestsBack(db, RETEST_INTERVAL_DAYS - daysAgo);
+  if (daysAgo < intervalDays) await moveDevMobilityTestsBack(db, intervalDays - daysAgo);
 }
 
 /** Removes every flexibility test and its results, back to "no test taken yet". */

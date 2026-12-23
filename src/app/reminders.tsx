@@ -8,7 +8,6 @@ import { SettingsGroup, SettingsRow, SettingsSection } from '@/components/settin
 import { Switch } from '@/components/switch';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
-import { RETEST_INTERVAL_DAYS } from '@/db/mobility-tests';
 import { requestNotificationPermission } from '@/lib/reminders';
 import { setTestRemindersEnabled, useTestRemindersEnabled } from '@/lib/test-reminder-preference';
 
@@ -28,7 +27,7 @@ export default function RemindersScreen() {
           <SettingsGroup>
             <SettingsRow
               title="Test reminders"
-              subtitle={`${RETEST_INTERVAL_DAYS} days after each test`}
+              subtitle="When your next test is due"
               icon={{ ios: 'calendar', android: 'calendar_month' }}
               accessory={
                 <Switch

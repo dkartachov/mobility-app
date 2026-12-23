@@ -8,7 +8,7 @@ import * as Notifications from 'expo-notifications';
 import { AndroidImportance, IosAuthorizationStatus } from 'expo-notifications';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { getTestSchedule, RETEST_INTERVAL_DAYS } from '@/db/mobility-tests';
+import { getTestSchedule } from '@/db/mobility-tests';
 import { getReminders } from '@/db/reminders';
 import { fromDateKey } from '@/lib/dates';
 import { getTestRemindersEnabled } from '@/lib/test-reminder-preference';
@@ -30,12 +30,14 @@ const TEST_REMINDER_HOUR = 10;
 /** Marks a test reminder, so tapping it can open the mobility score rather than the Start tab. */
 export const TEST_REMINDER_KIND = 'test';
 
-const TEST_CONTENT: Notifications.NotificationContentInput = {
-  title: 'Time for a flexibility test',
-  body: `It's been ${RETEST_INTERVAL_DAYS} days. See how your mobility has changed.`,
-  sound: true,
-  data: { kind: TEST_REMINDER_KIND },
-};
+function testReminderContent(intervalDays: number): Notifications.NotificationContentInput {
+  return {
+    title: 'Time for a flexibility test',
+    body: `It's been ${intervalDays} days. See how your mobility has changed.`,
+    sound: true,
+    data: { kind: TEST_REMINDER_KIND },
+  };
+}
 
 async function ensureChannel() {
   await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
@@ -86,13 +88,13 @@ async function matchScheduledToReminders(db: SQLiteDatabase) {
   }
 
   // One for the next test, once there's been one. A test that's already due has nothing to schedule.
-  const { nextTestDate } = await getTestSchedule(db);
+  const { nextTestDate, intervalDays } = await getTestSchedule(db);
   if (getTestRemindersEnabled() && nextTestDate) {
     const date = fromDateKey(nextTestDate);
     date.setHours(TEST_REMINDER_HOUR);
     if (date.getTime() > Date.now()) {
       wanted.set(`test-reminder-${nextTestDate}-${TEST_REMINDER_HOUR}`, {
-        content: TEST_CONTENT,
+        content: testReminderContent(intervalDays),
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, channelId: TEST_CHANNEL_ID, date },
       });
     }

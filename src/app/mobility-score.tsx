@@ -18,9 +18,9 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Radius, Spacing } from '@/constants/theme';
 import { NO_AREA_SCORES } from '@/data/mobility-score';
-import { useMobilityScore, useTestHistory, useTestSchedule, type TestSchedule } from '@/db/mobility-tests';
+import { resolveOverallChange, useMobilityScore, useTestHistory, useTestSchedule, type TestSchedule } from '@/db/mobility-tests';
 import { useTheme } from '@/hooks/use-theme';
-import { formatDateKey } from '@/lib/dates';
+import { formatDateKey, formatShortDate } from '@/lib/dates';
 
 /** Lets the screen finish sliding in before the score animates. */
 const ANIMATION_DELAY_MS = 300;
@@ -38,7 +38,7 @@ export default function MobilityScoreScreen() {
   const schedule = useTestSchedule();
   const score = useMobilityScore();
   const history = useTestHistory();
-  const overallChange = score?.changes?.overall ?? null;
+  const overallChange = score ? resolveOverallChange(score) : null;
 
   return (
     <ThemedView style={styles.screen}>
@@ -72,7 +72,13 @@ export default function MobilityScoreScreen() {
                 Take a flexibility test to get your score.
               </ThemedText>
             )}
-            {overallChange !== null && <ScoreChangePill change={overallChange} suffix=" since last test" explainable />}
+            {overallChange !== null && (
+              <ScoreChangePill
+                change={overallChange.change}
+                suffix={overallChange.fromFirst ? ` since ${formatShortDate(overallChange.fromFirst)}` : ' since last test'}
+                explainable
+              />
+            )}
           </View>
           <View style={[styles.divider, { backgroundColor: theme.border }]} />
           <ScoreBars

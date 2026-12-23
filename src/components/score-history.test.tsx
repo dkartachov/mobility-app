@@ -101,4 +101,18 @@ describe('ScoreHistory over a long time', () => {
     await fireEvent.press(screen.getByLabelText('See all 24 tests'));
     expect(router.navigate).toHaveBeenCalledWith('/test-history');
   });
+
+  it('shows the net change across the selected time range', async () => {
+    await render(<ScoreHistory tests={MONTHLY} />);
+    // In 1Y (13 points: 50 newest, 62 oldest -> -12 pts), real because error is 1 (noise ~2.77).
+    expect(screen.getByText(/^−12 pts since /)).toBeTruthy();
+
+    await fireEvent.press(screen.getByLabelText('Last 6 months'));
+    // In 6M (7 points: 50 newest, 56 oldest -> -6 pts).
+    expect(screen.getByText(/^−6 pts since /)).toBeTruthy();
+
+    await fireEvent.press(screen.getByLabelText('All tests'));
+    // In All (24 points: 50 newest, 73 oldest -> -23 pts).
+    expect(screen.getByText(/^−23 pts since /)).toBeTruthy();
+  });
 });

@@ -321,6 +321,14 @@ export const SCORE_EXPLANATION: { heading: string; paragraphs: string[] }[] = [
     paragraphs: [
       'No measurement is exact. How warm you are, the time of day or where the phone sits all move a result a little, even when your flexibility is the same.',
       'So a change only shows in points when it is bigger than measuring alone would explain. Smaller ones show as no real change. Testing the same way, at the same time of day, keeps that margin small.',
+      'When your score has not had a real change since the last test, we also check against your first test so slow, steady gains still show up.',
+    ],
+  },
+  {
+    heading: 'When to retest',
+    paragraphs: [
+      'Your first retest is due after 30 days, when early gains tend to show up fastest. After that, tests are due every 60 days while your overall score is changing, or every 90 days once it levels off.',
+      'You can always retake a test earlier if you want to check in sooner.',
     ],
   },
 ];

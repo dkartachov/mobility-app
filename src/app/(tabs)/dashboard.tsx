@@ -16,7 +16,7 @@ import { ThemedText } from '@/components/themed-text';
 import { WeekStrip } from '@/components/week-strip';
 import { Radius, Spacing } from '@/constants/theme';
 import { focusAreas, NO_AREA_SCORES, scoreAreaLabel } from '@/data/mobility-score';
-import { useMobilityScore } from '@/db/mobility-tests';
+import { resolveOverallChange, useMobilityScore } from '@/db/mobility-tests';
 import { useProfile } from '@/db/profile';
 import { useStats, useWeekDays } from '@/db/sessions';
 import { formatDuration, todayKey } from '@/lib/dates';
@@ -43,7 +43,7 @@ export default function DashboardScreen() {
   const score = useMobilityScore();
   // Fills its half-width tile, whatever the size of the phone.
   const ringSize = (width - SCREEN_PADDING * 2 - TILE_GAP) / 2 - TILE_PADDING * 2;
-  const scoreDelta = score?.changes?.overall ?? null;
+  const scoreDelta = score ? resolveOverallChange(score) : null;
   const focus = score ? focusAreas(score.areas) : [];
 
   // Native tabs all mount when the app loads, with Start showing. Waiting for the first time this
@@ -157,7 +157,9 @@ export default function DashboardScreen() {
           onPress={() => router.navigate('/mobility-score')}>
           <View style={styles.scoreBody}>
             <ScoreRing score={score?.overall ?? null} size={ringSize} thickness={12} delayMs={ANIMATION_DELAY_MS} />
-            {scoreDelta !== null && <ScoreChangePill change={scoreDelta} />}
+            {scoreDelta !== null && (
+              <ScoreChangePill change={scoreDelta.change} suffix={scoreDelta.fromFirst ? ' total' : ''} />
+            )}
           </View>
           {score === null ? (
             // Before any test the bars would all be empty, so the space says what fills them instead.

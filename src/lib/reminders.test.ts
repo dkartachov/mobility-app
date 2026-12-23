@@ -146,6 +146,28 @@ describe('test reminders', () => {
     expect([...mockScheduled]).toEqual([`test-reminder-${addDays(todayKey(), 30)}-10`]);
   });
 
+  it('adapts the reminder date and wording to 60 or 90 days after scored retests', async () => {
+    const measuredFrom = (daysAgo: number, value: number) =>
+      logMobilityTest(db, fromDateKey(addDays(todayKey(), -daysAgo)), [
+        { exerciseId: 'sit-and-reach', side: null, value, unit: 'cm' },
+      ]);
+
+    await measuredFrom(30, 1.75);
+    await measuredFrom(0, 11.55);
+    await syncReminderNotifications(db);
+
+    const movingDue = addDays(todayKey(), 60);
+    expect([...mockScheduled]).toEqual([`test-reminder-${movingDue}-10`]);
+    expect(schedule.mock.calls.at(-1)?.[0].content.body).toContain('60 days');
+
+    await measuredFrom(0, 12);
+    await syncReminderNotifications(db);
+
+    const steadyDue = addDays(todayKey(), 90);
+    expect([...mockScheduled]).toEqual([`test-reminder-${steadyDue}-10`]);
+    expect(schedule.mock.calls.at(-1)?.[0].content.body).toContain('90 days');
+  });
+
   it('has nothing to schedule once a test is already due', async () => {
     await testFrom(40);
     await syncReminderNotifications(db);

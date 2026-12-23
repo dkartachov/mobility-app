@@ -35,8 +35,9 @@ import {
   WARMUP_MINUTES,
   WARMUP_SIDE_SWITCH_SECONDS,
 } from '@/data/test-warmup';
-import { logMobilityTest, useMobilityScore } from '@/db/mobility-tests';
+import { logMobilityTest, resolveOverallChange, useMobilityScore } from '@/db/mobility-tests';
 import { useTheme } from '@/hooks/use-theme';
+import { formatShortDate } from '@/lib/dates';
 import { getFastWorkouts, useSkipTestMeasurements } from '@/lib/dev-settings';
 import { useCanSendFeedback } from '@/lib/feedback';
 import { requestNotificationPermission } from '@/lib/reminders';
@@ -414,7 +415,7 @@ function Results({ saveFailed, onDone }: { saveFailed: boolean; onDone: () => vo
   const loaded = useMobilityScore();
   const score = saveFailed ? null : loaded;
   const overall = score?.overall ?? null;
-  const overallChange = score?.changes?.overall ?? null;
+  const overallChange = score ? resolveOverallChange(score) : null;
   const focus = score ? focusAreas(score.areas) : [];
 
   return (
@@ -434,7 +435,11 @@ function Results({ saveFailed, onDone }: { saveFailed: boolean; onDone: () => vo
           )}
           {overallChange !== null && (
             <View style={styles.change}>
-              <ScoreChangePill change={overallChange} suffix=" since last test" explainable />
+              <ScoreChangePill
+                change={overallChange.change}
+                suffix={overallChange.fromFirst ? ` since ${formatShortDate(overallChange.fromFirst)}` : ' since last test'}
+                explainable
+              />
             </View>
           )}
         </Animated.View>
