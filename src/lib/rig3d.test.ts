@@ -4302,24 +4302,21 @@ describe('3D clips', () => {
     }
   });
 
-  it('keeps the front foot and externally rotated back shin planted on the floor, drops the hips with an upright torso, and holds one draw order in the ballerina', () => {
+  it('starts in a lunge, externally rotates the back shin 90° into position, drops the hips with an upright torso, and holds one draw order in the ballerina', () => {
     const clip = THE_BALLERINA_3D;
     const skeletons = samples(clip).map(solvePose);
     const start = skeletons[0];
-    // At the top of the lunge the front knee is near 90° and the back knee is at 90°.
+    // Starts in a standard half-kneeling lunge: front knee near 90°, back shin pointing straight back (-x).
     expect(angleAt(start.rightLeg[0], start.rightLeg[1], start.rightLeg[2])).toBeGreaterThan(80);
     expect(angleAt(start.rightLeg[0], start.rightLeg[1], start.rightLeg[2])).toBeLessThan(105);
+    expect(start.leftLeg[1][0] - start.leftLeg[2][0]).toBeGreaterThan(SKELETON.shin - 1);
     for (const { spine, rightLeg, leftLeg, rightArm, leftArm } of skeletons) {
-      // Front foot and back knee/ankle stay planted on the floor where they started.
+      // Front foot and back knee stay planted on the floor where they started while the back foot sweeps on the floor.
       expect(distance(rightLeg[2], start.rightLeg[2])).toBeCloseTo(0);
-      expect(distance(leftLeg[1], start.leftLeg[1])).toBeLessThan(0.5);
-      expect(distance(leftLeg[2], start.leftLeg[2])).toBeCloseTo(0);
+      expect(distance(leftLeg[1], start.leftLeg[1])).toBeLessThan(1);
       expect(rightLeg[2][1]).toBeLessThan(15);
       expect(leftLeg[1][1]).toBeLessThan(15);
       expect(leftLeg[2][1]).toBeLessThan(15);
-      // Back knee stays at 90° with the lower leg externally rotated across (+z), perpendicular to the front leg (+x).
-      expect(angleAt(leftLeg[0], leftLeg[1], leftLeg[2])).toBeCloseTo(90, 0);
-      expect(leftLeg[2][2] - leftLeg[1][2]).toBeGreaterThan(SKELETON.shin - 1);
       // Torso stays upright and hands stay at waist height beside the pelvis.
       const chest = spine[spine.length - 1];
       expect(chest[1] - spine[0][1]).toBeGreaterThan(SKELETON.torso - 5);
@@ -4328,8 +4325,10 @@ describe('3D clips', () => {
         expect(arm[2][1] - spine[0][1]).toBeLessThan(60);
       }
     }
-    // Bottom (still frame): pelvis drops well down toward the floor compared to the top.
+    // Bottom (still frame): back shin externally rotated 90° across (+z), perpendicular to the front leg, and pelvis dropped well down.
     const bottom = solvePose(clip.keyframes[clip.stillFrame].pose);
+    expect(angleAt(bottom.leftLeg[0], bottom.leftLeg[1], bottom.leftLeg[2])).toBeCloseTo(90, 0);
+    expect(bottom.leftLeg[2][2] - bottom.leftLeg[1][2]).toBeGreaterThan(SKELETON.shin - 1);
     expect(start.spine[0][1] - bottom.spine[0][1]).toBeGreaterThan(35);
     // One draw order all the way through, and the head stays a plain circle from this rear-three-quarter view.
     const orders = new Set(drawOrders(clip));

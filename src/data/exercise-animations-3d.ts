@@ -6960,21 +6960,20 @@ export const STANDING_PANCAKE_3D: Clip3D = {
 
 // --- The Ballerina: half kneeling lunge with the back leg externally rotated 90° so the back shin lies perpendicular to the front leg, dropping the hips down and rising back up ---
 
-/** The back knee stays planted behind the hips, with the back shin lying flat across (+z) perpendicular to the front leg (+x). */
+/** The back knee stays planted behind the hips, while the back shin rotates from straight behind (-x) to perpendicular (+z). */
 const BALLERINA_BACK_KNEE: Vec3 = [-115, ANKLE_Y, -SKELETON.hip];
-const BALLERINA_BACK_ANKLE: Vec3 = [BALLERINA_BACK_KNEE[0], ANKLE_Y, BALLERINA_BACK_KNEE[2] + SKELETON.shin];
 const BALLERINA_FRONT_ANKLE: Vec3 = [0, ANKLE_Y, SKELETON.hip];
 /** Front shin angle forward of vertical: upright 90° lunge at the top, deep hip drop at the bottom. */
 const BALLERINA_SHIN = { top: 0, bottom: 40 };
 const BALLERINA_LEAN = 4;
 
 /**
- * This far into the drop, from 0 (upright lunge) to 1 (hips dropped low toward the floor).
- * The front foot and back knee stay planted, with the back lower leg externally rotated 90°
- * across behind the body. Both hands rest on the waist with the torso upright.
+ * This far into the drop (`drop` from 0 to 1) with the back lower leg externally rotated by `rot`
+ * degrees from straight behind (0° = standard lunge, 90° = shin perpendicular to the front leg).
+ * The front foot and back knee stay planted, and both hands rest on the waist with an upright torso.
  */
-const ballerinaAt = (t: number): Pose3 => {
-  const tip = radians(mix(BALLERINA_SHIN.top, BALLERINA_SHIN.bottom, t));
+const ballerinaAt = (drop: number, rot = 90): Pose3 => {
+  const tip = radians(mix(BALLERINA_SHIN.top, BALLERINA_SHIN.bottom, drop));
   const front = [SKELETON.shin * Math.sin(tip), ANKLE_Y + SKELETON.shin * Math.cos(tip)];
   const back = [BALLERINA_BACK_KNEE[0], BALLERINA_BACK_KNEE[1]];
   const gap = Math.hypot(front[0] - back[0], front[1] - back[1]);
@@ -6984,11 +6983,18 @@ const ballerinaAt = (t: number): Pose3 => {
     (front[1] + back[1]) / 2 + (rise * (front[0] - back[0])) / gap,
     0,
   ];
+  const r = radians(rot);
+  const shinDir: Vec3 = [-Math.cos(r), 0, Math.sin(r)];
+  const backAnkle: Vec3 = [
+    BALLERINA_BACK_KNEE[0] + SKELETON.shin * shinDir[0],
+    ANKLE_Y,
+    BALLERINA_BACK_KNEE[2] + SKELETON.shin * shinDir[2],
+  ];
   // Point the back knee's pole from the hip-ankle midpoint straight at the planted knee so it stays put.
   const backPole: Vec3 = [
-    -(pelvis[0] - BALLERINA_BACK_KNEE[0]) / 2,
+    -(pelvis[0] - BALLERINA_BACK_KNEE[0] + SKELETON.shin * shinDir[0]) / 2,
     -(pelvis[1] - ANKLE_Y) / 2,
-    -SKELETON.shin / 2,
+    -(SKELETON.shin * shinDir[2]) / 2,
   ];
   return {
     pelvis,
@@ -6996,30 +7002,39 @@ const ballerinaAt = (t: number): Pose3 => {
     neck: { flex: -BALLERINA_LEAN },
     pins: {
       rightFoot: { at: BALLERINA_FRONT_ANKLE, toward: [1, 0, 0] },
-      leftFoot: { at: BALLERINA_BACK_ANKLE, toward: [0, 0, 1], pole: backPole },
+      leftFoot: { at: backAnkle, toward: shinDir, pole: backPole },
       rightHand: handOnWaist(pelvis, 1, BALLERINA_LEAN),
       leftHand: handOnWaist(pelvis, -1, BALLERINA_LEAN),
     },
   };
 };
 
-const BALLERINA_TOP = ballerinaAt(0);
-const BALLERINA_BOTTOM = ballerinaAt(1);
+const BALLERINA_LUNGE = ballerinaAt(0, 0);
+const BALLERINA_TOP = ballerinaAt(0, 90);
+const BALLERINA_BOTTOM = ballerinaAt(1, 90);
+const BALLERINA_ROTATE_STEPS = 10;
 const BALLERINA_STEPS = 12;
 
 export const THE_BALLERINA_3D: Clip3D = {
   view: '3d',
-  // Rear-right three-quarter view from slightly above, so both the lunge drop and the back shin
-  // externally rotated 90° across behind the body read clearly with no limb overlap.
+  // Rear-right three-quarter view from slightly above, so both the 90° external rotation sweep
+  // of the back shin and the lunge drop read clearly with no limb overlap.
   camera: { yaw: -35, pitch: 24 },
   highlight: ['leftLeg'],
-  stillFrame: BALLERINA_STEPS,
+  trail: 'leftFoot',
+  // Keep the far arm behind the back leg across the full rotation sweep so they never swap order.
+  behind: [['leftArm', 'leftLeg']],
+  stillFrame: 2 + BALLERINA_ROTATE_STEPS + BALLERINA_STEPS,
   keyframes: [
-    { ms: 0, pose: BALLERINA_TOP },
-    ...alongArc(1600, BALLERINA_STEPS, ballerinaAt),
+    { ms: 0, pose: BALLERINA_LUNGE },
+    { ms: 400, pose: BALLERINA_LUNGE },
+    ...alongArc(1000, BALLERINA_ROTATE_STEPS, (t) => ballerinaAt(0, 90 * t)),
+    { ms: 300, pose: BALLERINA_TOP },
+    ...alongArc(1600, BALLERINA_STEPS, (t) => ballerinaAt(t, 90)),
     { ms: 400, pose: BALLERINA_BOTTOM },
-    ...alongArc(1600, BALLERINA_STEPS, (t) => ballerinaAt(1 - t)),
-    { ms: 400, pose: BALLERINA_TOP },
+    ...alongArc(1600, BALLERINA_STEPS, (t) => ballerinaAt(1 - t, 90)),
+    { ms: 300, pose: BALLERINA_TOP },
+    ...alongArc(1000, BALLERINA_ROTATE_STEPS, (t) => ballerinaAt(0, 90 * (1 - t))),
   ],
 };
 
