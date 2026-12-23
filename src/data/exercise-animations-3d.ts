@@ -6965,12 +6965,15 @@ const BALLERINA_BACK_KNEE: Vec3 = [-115, ANKLE_Y, -SKELETON.hip];
 const BALLERINA_FRONT_ANKLE: Vec3 = [0, ANKLE_Y, SKELETON.hip];
 /** Front shin angle forward of vertical: upright 90° lunge at the top, deep hip drop at the bottom. */
 const BALLERINA_SHIN = { top: 0, bottom: 40 };
+/** Peak elevation angle of the back shin as the foot lifts smoothly off the floor mid-rotation. */
+const BALLERINA_LIFT_MAX = 14;
 const BALLERINA_LEAN = 4;
 
 /**
  * This far into the drop (`drop` from 0 to 1) with the back lower leg externally rotated by `rot`
  * degrees from straight behind (0° = standard lunge, 90° = shin perpendicular to the front leg).
- * The front foot and back knee stay planted, and both hands rest on the waist with an upright torso.
+ * The foot lifts smoothly off the floor through the middle of the rotation and lands flat at both
+ * ends. The front foot and back knee stay planted, and both hands rest on the waist with an upright torso.
  */
 const ballerinaAt = (drop: number, rot = 90): Pose3 => {
   const tip = radians(mix(BALLERINA_SHIN.top, BALLERINA_SHIN.bottom, drop));
@@ -6984,16 +6987,17 @@ const ballerinaAt = (drop: number, rot = 90): Pose3 => {
     0,
   ];
   const r = radians(rot);
-  const shinDir: Vec3 = [-Math.cos(r), 0, Math.sin(r)];
+  const el = radians(BALLERINA_LIFT_MAX * Math.sin(2 * r));
+  const shinDir: Vec3 = [-Math.cos(r) * Math.cos(el), Math.sin(el), Math.sin(r) * Math.cos(el)];
   const backAnkle: Vec3 = [
     BALLERINA_BACK_KNEE[0] + SKELETON.shin * shinDir[0],
-    ANKLE_Y,
+    ANKLE_Y + SKELETON.shin * shinDir[1],
     BALLERINA_BACK_KNEE[2] + SKELETON.shin * shinDir[2],
   ];
   // Point the back knee's pole from the hip-ankle midpoint straight at the planted knee so it stays put.
   const backPole: Vec3 = [
     -(pelvis[0] - BALLERINA_BACK_KNEE[0] + SKELETON.shin * shinDir[0]) / 2,
-    -(pelvis[1] - ANKLE_Y) / 2,
+    -(pelvis[1] - ANKLE_Y + SKELETON.shin * shinDir[1]) / 2,
     -(SKELETON.shin * shinDir[2]) / 2,
   ];
   return {

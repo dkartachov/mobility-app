@@ -4311,12 +4311,11 @@ describe('3D clips', () => {
     expect(angleAt(start.rightLeg[0], start.rightLeg[1], start.rightLeg[2])).toBeLessThan(105);
     expect(start.leftLeg[1][0] - start.leftLeg[2][0]).toBeGreaterThan(SKELETON.shin - 1);
     for (const { spine, rightLeg, leftLeg, rightArm, leftArm } of skeletons) {
-      // Front foot and back knee stay planted on the floor where they started while the back foot sweeps on the floor.
+      // Front foot and back knee stay planted on the floor where they started.
       expect(distance(rightLeg[2], start.rightLeg[2])).toBeCloseTo(0);
       expect(distance(leftLeg[1], start.leftLeg[1])).toBeLessThan(1);
       expect(rightLeg[2][1]).toBeLessThan(15);
       expect(leftLeg[1][1]).toBeLessThan(15);
-      expect(leftLeg[2][1]).toBeLessThan(15);
       // Torso stays upright and hands stay at waist height beside the pelvis.
       const chest = spine[spine.length - 1];
       expect(chest[1] - spine[0][1]).toBeGreaterThan(SKELETON.torso - 5);
@@ -4325,8 +4324,12 @@ describe('3D clips', () => {
         expect(arm[2][1] - spine[0][1]).toBeLessThan(60);
       }
     }
-    // Bottom (still frame): back shin externally rotated 90° across (+z), perpendicular to the front leg, and pelvis dropped well down.
+    // Back foot starts on the floor, lifts smoothly off the ground during the rotation, and lands flat before dropping.
+    expect(start.leftLeg[2][1]).toBeLessThan(15);
+    expect(Math.max(...skeletons.map((s) => s.leftLeg[2][1]))).toBeGreaterThan(25);
+    // Bottom (still frame): back shin externally rotated 90° across (+z), flat on the floor, and pelvis dropped well down.
     const bottom = solvePose(clip.keyframes[clip.stillFrame].pose);
+    expect(bottom.leftLeg[2][1]).toBeLessThan(15);
     expect(angleAt(bottom.leftLeg[0], bottom.leftLeg[1], bottom.leftLeg[2])).toBeCloseTo(90, 0);
     expect(bottom.leftLeg[2][2] - bottom.leftLeg[1][2]).toBeGreaterThan(SKELETON.shin - 1);
     expect(start.spine[0][1] - bottom.spine[0][1]).toBeGreaterThan(35);
