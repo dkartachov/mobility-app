@@ -1389,8 +1389,8 @@ const ALL_EXERCISES: Exercise[] = [
     position: 'standing',
     instructions: [
       'Start in a half-kneeling lunge with your front leg bent 90° and foot flat on the floor',
-      'Turn your back leg out perpendicular to your front leg, back knee on the floor with your shin pointing straight back',
-      'Keep your torso upright with hands on your hips, slowly lower your pelvis toward the floor until you feel a deep inner-thigh stretch, then press back up and switch sides',
+      'Externally rotate your back leg 90° so your back shin and foot lie flat on the floor perpendicular to your front leg',
+      'Keep your torso upright with hands on your hips, slowly drop your hips down toward the floor until you feel a deep stretch in your thigh, then press back up and switch sides',
     ],
     photo: require('@/assets/images/exercises/the-ballerina.png'),
     animation: THE_BALLERINA_3D,
