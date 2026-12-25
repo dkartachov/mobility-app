@@ -18,7 +18,6 @@ import { ExerciseVideo } from '@/components/exercise-video';
 import { Icon } from '@/components/icon';
 import { InstructionList } from '@/components/instruction-list';
 import { Pager, SWIPE_FOR_INSTRUCTIONS } from '@/components/pager';
-import { Pill } from '@/components/pill';
 import { PressableScale } from '@/components/pressable-scale';
 import { ReportButton } from '@/components/report-button';
 import { ScrollView } from '@/components/scroll-view';
@@ -27,7 +26,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { TimeoutOverlay } from '@/components/timeout-overlay';
 import { TimerBar, useCountdownProgress } from '@/components/timer-bar';
-import { Elevation, Radius, Spacing } from '@/constants/theme';
+import { Elevation, Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useWorkoutCues } from '@/hooks/use-workout-cues';
 import { getShortTimeouts } from '@/lib/dev-settings';
@@ -206,11 +205,36 @@ export function WorkoutPlayer({
           filling={state.phase === 'active'}
           span={segmentSpan}
         />
-        <View style={styles.tags}>
-          <Pill label={`Exercise ${exerciseNumber} of ${exerciseCount}`} />
-          <Pill label={step.exercise.active ? 'Active' : 'Passive'} />
-          {step.set && <Pill label={`Set ${step.set} of ${step.sets}`} tone="accent" />}
-          {step.side && <Pill label={`Side ${step.side} of 2`} tone="accent" />}
+        <View style={styles.metaRow}>
+          <ThemedText type="mono" themeColor="textSecondary">
+            {`Exercise ${exerciseNumber} of ${exerciseCount}`}
+          </ThemedText>
+          <ThemedText type="mono" themeColor="textSecondary">
+            ·
+          </ThemedText>
+          <ThemedText type="mono" themeColor="textSecondary">
+            {step.exercise.active ? 'Active' : 'Passive'}
+          </ThemedText>
+          {step.set && (
+            <>
+              <ThemedText type="mono" themeColor="textSecondary">
+                ·
+              </ThemedText>
+              <ThemedText type="mono" themeColor="tint">
+                {`Set ${step.set} of ${step.sets}`}
+              </ThemedText>
+            </>
+          )}
+          {step.side && (
+            <>
+              <ThemedText type="mono" themeColor="textSecondary">
+                ·
+              </ThemedText>
+              <ThemedText type="mono" themeColor="tint">
+                {`Side ${step.side} of 2`}
+              </ThemedText>
+            </>
+          )}
         </View>
       </View>
 
@@ -363,7 +387,7 @@ function ControlButton({ label, icon, onPress, primary, disabled, glow, finishes
         style={[
           styles.control,
           primary
-            ? { backgroundColor: theme.tint, boxShadow: `0 6px 16px ${theme.tint}55` }
+            ? { backgroundColor: theme.tint }
             : [{ backgroundColor: theme.backgroundElement }, Elevation[scheme]],
           disabled && styles.disabled,
         ]}>
@@ -393,7 +417,7 @@ function TimeoutButton({ onPress, disabled }: { onPress: () => void; disabled: b
         Elevation[scheme],
         disabled && styles.disabled,
       ]}>
-      <ThemedText type="smallBold">Timeout</ThemedText>
+      <ThemedText type="mono">Timeout</ThemedText>
     </PressableScale>
   );
 }
@@ -487,10 +511,11 @@ const styles = StyleSheet.create({
   segmentFill: {
     height: '100%',
   },
-  tags: {
+  metaRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: Spacing.two,
+    alignItems: 'center',
+    gap: Spacing.one + Spacing.half,
   },
   pageContent: {
     gap: Spacing.three,
@@ -510,17 +535,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   clock: {
-    fontSize: 64,
-    lineHeight: 72,
-    letterSpacing: -2,
+    fontFamily: Fonts.mono,
+    fontSize: 56,
+    lineHeight: 64,
+    fontWeight: 500,
+    letterSpacing: -1.5,
   },
   timeoutButton: {
     position: 'absolute',
     right: 0,
-    minHeight: 44,
+    minHeight: 40,
     justifyContent: 'center',
     paddingHorizontal: Spacing.twoAndHalf,
-    borderRadius: Radius.full,
+    borderRadius: Radius.small,
+    borderCurve: 'continuous',
   },
   progress: {
     alignSelf: 'stretch',

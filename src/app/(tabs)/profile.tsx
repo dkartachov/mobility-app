@@ -4,7 +4,6 @@ import { StyleSheet, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/button';
-import { Card } from '@/components/card';
 import { Icon } from '@/components/icon';
 import { MilestoneBadges } from '@/components/milestone-badges';
 import { MilestoneRing } from '@/components/milestone-ring';
@@ -56,11 +55,11 @@ export default function ProfileScreen() {
           accessibilityLabel="Settings"
           hitSlop={Spacing.two}
           onPress={() => router.navigate('/settings')}
-          style={[styles.settingsButton, { backgroundColor: theme.backgroundElement }]}>
-          <Icon name={{ ios: 'gearshape.fill', android: 'settings' }} size={22} color="textSecondary" />
+          style={[styles.settingsButton, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
+          <Icon name={{ ios: 'gearshape.fill', android: 'settings' }} size={20} color="text" />
         </PressableScale>
       }>
-      <Card style={styles.profileCard}>
+      <View style={styles.profileHeader}>
         <MilestoneRing
           totalSeconds={stats?.totalSeconds ?? 0}
           size={AVATAR_SIZE + (RING_GAP + RING_THICKNESS) * 2}
@@ -73,8 +72,8 @@ export default function ProfileScreen() {
           <ThemedText type="subtitle">{fullName || 'Your name'}</ThemedText>
           {details.length > 0 && <ThemedText themeColor="textSecondary">{details.join(' · ')}</ThemedText>}
           {stats?.firstSessionDate && (
-            <ThemedText type="small" themeColor="textSecondary">
-              Training since {formatDateKey(stats.firstSessionDate)}
+            <ThemedText type="mono" themeColor="textSecondary">
+              Since {formatDateKey(stats.firstSessionDate)}
             </ThemedText>
           )}
         </View>
@@ -82,16 +81,16 @@ export default function ProfileScreen() {
         <View style={styles.editButton}>
           <Button title="Edit profile" variant="secondary" onPress={() => router.navigate('/edit-profile')} />
         </View>
-      </Card>
+      </View>
 
       {stats && (
-        <Card style={styles.statsCard}>
-          <Stat value={formatDuration(stats.totalSeconds)} label="Mobility time" />
+        <View style={[styles.statsStrip, { borderTopColor: theme.border, borderBottomColor: theme.border }]}>
+          <Stat value={formatDuration(stats.totalSeconds)} label="Time" />
           <View style={[styles.divider, { backgroundColor: theme.border }]} />
           <Stat value={String(stats.sessionCount)} label={stats.sessionCount === 1 ? 'Session' : 'Sessions'} />
           <View style={[styles.divider, { backgroundColor: theme.border }]} />
-          <Stat value={String(stats.trainedDayCount)} label={stats.trainedDayCount === 1 ? 'Day trained' : 'Days trained'} />
-        </Card>
+          <Stat value={String(stats.trainedDayCount)} label={stats.trainedDayCount === 1 ? 'Day' : 'Days'} />
+        </View>
       )}
 
       {stats && (
@@ -110,7 +109,7 @@ function Stat({ value, label }: { value: string; label: string }) {
       <ThemedText type="subtitle" numberOfLines={1} adjustsFontSizeToFit>
         {value}
       </ThemedText>
-      <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} adjustsFontSizeToFit>
+      <ThemedText type="eyebrow" themeColor="textSecondary" numberOfLines={1} adjustsFontSizeToFit>
         {label}
       </ThemedText>
     </View>
@@ -118,26 +117,29 @@ function Stat({ value, label }: { value: string; label: string }) {
 }
 
 const styles = StyleSheet.create({
-  profileCard: {
+  profileHeader: {
     alignItems: 'center',
     gap: Spacing.three,
-    paddingVertical: Spacing.four,
+    paddingVertical: Spacing.two,
   },
   profileText: {
     alignItems: 'center',
-    gap: Spacing.half,
+    gap: Spacing.one,
   },
   editButton: {
     alignSelf: 'stretch',
   },
-  statsCard: {
+  statsStrip: {
     flexDirection: 'row',
     alignItems: 'center',
+    paddingVertical: Spacing.three,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   stat: {
     flex: 1,
     alignItems: 'center',
-    gap: Spacing.half,
+    gap: Spacing.one,
   },
   divider: {
     width: StyleSheet.hairlineWidth,
@@ -147,9 +149,10 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
   },
   settingsButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },

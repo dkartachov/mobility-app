@@ -17,7 +17,8 @@ type ButtonProps = {
 export function Button({ title, onPress, variant = 'primary', disabled, loading }: ButtonProps) {
   const theme = useTheme();
   const isPrimary = variant === 'primary';
-  const textColor = isPrimary ? 'onTint' : variant === 'destructive' ? 'danger' : 'tint';
+  const isSecondary = variant === 'secondary';
+  const textColor = isPrimary ? 'onTint' : variant === 'destructive' ? 'danger' : 'text';
 
   return (
     <PressableScale
@@ -27,11 +28,12 @@ export function Button({ title, onPress, variant = 'primary', disabled, loading 
       onPress={onPress}
       style={[
         styles.button,
-        { backgroundColor: isPrimary ? theme.tint : theme.tintSoft },
-        isPrimary && { boxShadow: `0 6px 16px ${theme.tint}40` },
+        { backgroundColor: isPrimary ? theme.tint : theme.backgroundElement },
+        isSecondary && { borderColor: theme.border },
+        isSecondary && styles.outlined,
         variant === 'destructive' && { backgroundColor: theme.backgroundElement, borderColor: theme.danger },
         variant === 'destructive' && styles.outlined,
-        disabled && { backgroundColor: theme.backgroundSelected, boxShadow: 'none' },
+        disabled && { backgroundColor: theme.backgroundSelected, borderColor: 'transparent' },
       ]}>
       <View style={styles.content}>
         {loading ? (
@@ -48,7 +50,8 @@ export function Button({ title, onPress, variant = 'primary', disabled, loading 
 
 const styles = StyleSheet.create({
   button: {
-    borderRadius: Radius.full,
+    borderRadius: Radius.medium,
+    borderCurve: 'continuous',
     paddingVertical: Spacing.three,
     paddingHorizontal: Spacing.four,
   },
@@ -61,7 +64,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   label: {
-    fontSize: 16,
+    fontSize: 15,
     letterSpacing: 0.2,
     // Full width rather than sized to the text: Android can measure bold, letter-spaced text a few
     // pixels short, which wraps the last word onto a line the button has no room for.

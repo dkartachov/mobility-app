@@ -78,14 +78,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.one + Spacing.half,
-    borderRadius: Radius.full,
+    borderRadius: Radius.small,
+    borderCurve: 'continuous',
   },
   tag: {
-    paddingHorizontal: Spacing.twoAndHalf,
-    paddingVertical: Spacing.one + Spacing.half,
+    paddingHorizontal: Spacing.two,
+    paddingVertical: Spacing.one,
   },
   value: {
-    paddingHorizontal: Spacing.twoAndHalf,
+    paddingHorizontal: Spacing.two,
     paddingVertical: Spacing.one,
   },
   small: {
@@ -94,8 +95,8 @@ const styles = StyleSheet.create({
   },
   // A little smaller than a regular eyebrow, to fit beside a photo, but not so small it's hard to read.
   smallText: {
-    fontSize: 12,
-    lineHeight: 16,
-    letterSpacing: 0,
+    fontSize: 11,
+    lineHeight: 15,
+    letterSpacing: 0.4,
   },
 });

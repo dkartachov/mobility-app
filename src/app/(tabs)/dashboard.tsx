@@ -71,41 +71,37 @@ export default function DashboardScreen() {
   if (!stats || !opened) return null;
 
   const trainedAllWeek = weekDays?.every((day) => day.trained) ?? false;
+  const trainedCount = weekDays?.filter((day) => day.trained).length ?? 0;
   const trainingMessage = trainedAllWeek
-    ? 'You trained all week!'
+    ? '7 of 7 days this week'
     : stats.trainedToday
-      ? 'You trained today. Nice work!'
+      ? `${trainedCount} of 7 days · Trained today`
       : stats.sessionCount > 0
-        ? "You haven't trained yet today."
-        : 'Complete a session to get started.';
+        ? `${trainedCount} of 7 days this week`
+        : 'Start your first session';
 
   return (
     <Screen
       eyebrow={new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}
-      title={profile?.firstName ? `Hi, ${profile.firstName}` : 'Dashboard'}
-      gap={Spacing.three}>
+      title={profile?.firstName ? `${profile.firstName}'s progress` : 'Progress'}
+      gap={Spacing.four}>
       <Animated.View entering={enterCard(0)}>
         <PressableScale
           accessibilityRole="button"
           accessibilityLabel={`Training days. ${trainingMessage}`}
-          onPress={() => router.navigate('/training-days')}>
-          <Card
-            style={[
-              styles.trainingCard,
-              trainedAllWeek && {
-                borderWidth: 1,
-                borderColor: `${theme.trained}80`,
-                boxShadow: `0 0 16px ${theme.trained}59`,
-              },
-            ]}>
-            <View style={styles.trainingHeader}>
-              <ThemedText type="smallBold" style={styles.trainingMessage}>
-                {trainingMessage}
-              </ThemedText>
-              <Icon name={{ ios: 'chevron.right', android: 'chevron_right' }} color="textSecondary" size={14} />
-            </View>
-            {weekDays && <WeekStrip days={weekDays} celebration={celebration} delayMs={ANIMATION_DELAY_MS + 150} />}
-          </Card>
+          pressedScale={0.985}
+          onPress={() => router.navigate('/training-days')}
+          style={[
+            styles.trainingSection,
+            { borderTopColor: theme.border, borderBottomColor: theme.border },
+          ]}>
+          <View style={styles.trainingHeader}>
+            <ThemedText type="eyebrow" themeColor={trainedAllWeek ? 'trained' : 'textSecondary'} style={styles.trainingMessage}>
+              {trainingMessage}
+            </ThemedText>
+            <Icon name={{ ios: 'chevron.right', android: 'chevron_right' }} color="textSecondary" size={14} />
+          </View>
+          {weekDays && <WeekStrip days={weekDays} celebration={celebration} delayMs={ANIMATION_DELAY_MS + 150} />}
         </PressableScale>
       </Animated.View>
 
@@ -235,8 +231,11 @@ function enterCard(order: number) {
 }
 
 const styles = StyleSheet.create({
-  trainingCard: {
-    gap: Spacing.twoAndHalf,
+  trainingSection: {
+    gap: Spacing.three,
+    paddingVertical: Spacing.three,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   trainingHeader: {
     flexDirection: 'row',
