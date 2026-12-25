@@ -29,6 +29,7 @@ import {
   setTimeoutSeconds,
   useTimeoutSeconds,
 } from '@/lib/timeout-preference';
+import { setExperimentalUiEnabled, useExperimentalUi } from '@/lib/ui-style-preference';
 
 const THEME_OPTIONS = THEME_PREFERENCES.map((preference) => ({
   value: preference,
@@ -44,6 +45,7 @@ const TIMEOUT_OPTIONS = TIMEOUT_SECONDS_OPTIONS.map((seconds) => ({ value: secon
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const themePreference = useThemePreference();
+  const experimentalUi = useExperimentalUi();
   const timeoutSeconds = useTimeoutSeconds();
   const soundEffectsEnabled = useSoundEffectsEnabled();
   const reminders = useReminders();
@@ -120,6 +122,18 @@ export default function SettingsScreen() {
                   value={themePreference}
                   onChange={setThemePreference}
                   accessibilityLabel="Theme"
+                />
+              }
+            />
+            <SettingsRow
+              title="Studio UI"
+              subtitle="Experimental editorial theme and layout"
+              icon={{ ios: 'sparkles', android: 'auto_awesome' }}
+              accessory={
+                <Switch
+                  value={experimentalUi}
+                  onValueChange={setExperimentalUiEnabled}
+                  accessibilityLabel="Studio UI"
                 />
               }
             />

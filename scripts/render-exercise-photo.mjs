@@ -19,28 +19,67 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SIZE = { width: 960, height: 540 };
 
-/** The same colors and outline as `exercise-figure-3d.tsx`. Change them there and here together. */
-const COLORS = {
-  background: '#E3EEEC',
-  mat: '#D0E6E2',
-  near: '#0B776C',
-  far: '#7DC4BA',
-  shadow: '#0B3B36',
-  accent: '#F08A4B',
-  strap: '#D9443B',
-  scenery: { light: '#C9DDD9', mid: '#B4CFCA', dark: '#A3C2BC' },
-  phone: { body: '#22302E', screen: '#8FB5AE', reading: '#13211F', band: '#3E4D4B' },
-  tape: { strip: '#E9C46A', marks: '#5B4A1E' },
-  dumbbell: { handle: '#3E4D4B', weight: '#22302E' },
+/** The same palettes and outline as `exercise-figure-3d.tsx`. Change them there and here together. */
+const PALETTES = {
+  classic: {
+    background: '#E3EEEC',
+    mat: '#D0E6E2',
+    near: '#0B776C',
+    far: '#7DC4BA',
+    shadow: '#0B3B36',
+    accent: '#F08A4B',
+    strap: '#D9443B',
+    scenery: { light: '#C9DDD9', mid: '#B4CFCA', dark: '#A3C2BC' },
+    phone: { body: '#22302E', screen: '#8FB5AE', reading: '#13211F', band: '#3E4D4B' },
+    tape: { strip: '#E9C46A', marks: '#5B4A1E' },
+    dumbbell: { handle: '#3E4D4B', weight: '#22302E' },
+  },
+  light: {
+    background: '#EAE4D8',
+    mat: '#DDD5C6',
+    near: '#1E4D45',
+    far: '#7A9E96',
+    shadow: '#191917',
+    accent: '#C4653F',
+    strap: '#B33A2E',
+    scenery: { light: '#D8D0C0', mid: '#C8BFAE', dark: '#B7AD9A' },
+    phone: { body: '#262522', screen: '#9AA89F', reading: '#191917', band: '#494640' },
+    tape: { strip: '#D9B662', marks: '#5B4A1E' },
+    dumbbell: { handle: '#494640', weight: '#262522' },
+  },
+  dark: {
+    background: '#1D1B18',
+    mat: '#272420',
+    near: '#73A396',
+    far: '#456159',
+    shadow: '#0A0908',
+    accent: '#D99B43',
+    strap: '#E06C61',
+    scenery: { light: '#35312B', mid: '#2C2823', dark: '#23201C' },
+    phone: { body: '#3B3731', screen: '#7D8E86', reading: '#141311', band: '#57524A' },
+    tape: { strip: '#C9A452', marks: '#3D3114' },
+    dumbbell: { handle: '#57524A', weight: '#3B3731' },
+  },
 };
 const OUTLINE = 4.5;
 const DUMBBELL_OUTLINE = 3;
 const FINGER_LINE = 1.8;
 const FLOOR_LINE = 4;
 
-const [clipName, output] = process.argv.slice(2);
-if (!clipName || !output) {
-  console.error('Usage: node scripts/render-exercise-photo.mjs <CLIP_NAME_3D> <output.png>');
+const args = process.argv.slice(2);
+let paletteName = 'classic';
+const positional = [];
+for (let i = 0; i < args.length; i++) {
+  if (args[i] === '--palette' && args[i + 1]) {
+    paletteName = args[++i];
+  } else {
+    positional.push(args[i]);
+  }
+}
+const [clipName, output] = positional;
+const COLORS = PALETTES[paletteName];
+if (!clipName || !output || !COLORS) {
+  console.error('Usage: node scripts/render-exercise-photo.mjs [--palette classic|light|dark] <CLIP_NAME_3D> <output.png>');
   process.exit(1);
 }
 

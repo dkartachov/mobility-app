@@ -1,12 +1,44 @@
 /**
- * Colors used in the app, defined for light and dark mode.
- * Light mode uses a warm linen studio palette with deep cypress (`tint`) and terracotta (`trained`).
- * Dark mode uses warm matte obsidian with muted sage (`tint`) and burnished amber (`trained`).
+ * Colors used in the app, defined for light and dark mode in both the classic palette and the
+ * experimental Studio UI palette (Warm Studio light / Nocturnal Calm dark).
  */
 
 import { Platform, StyleSheet } from 'react-native';
 
 export const Colors = {
+  light: {
+    text: '#0B1A19',
+    textSecondary: '#5B6B69',
+    background: '#F5F8F7',
+    backgroundElement: '#FFFFFF',
+    backgroundSelected: '#E3EEEC',
+    border: '#DCE6E4',
+    /** Fainter than `border`, for outlining cards rather than dividing things. */
+    borderSubtle: '#E8EFEE',
+    tint: '#0F8F82',
+    tintSoft: '#D5F0EC',
+    onTint: '#FFFFFF',
+    trained: '#C97A12',
+    danger: '#C62828',
+  },
+  dark: {
+    text: '#F2F7F6',
+    textSecondary: '#9EB8B4',
+    background: '#0A1E1D',
+    // A step lighter than the background, so cards stand out from it as well as by their outline.
+    backgroundElement: '#153330',
+    backgroundSelected: '#1E413C',
+    border: '#254743',
+    borderSubtle: '#1E3B38',
+    tint: '#2CC5B4',
+    tintSoft: '#0F423C',
+    onTint: '#00201D',
+    trained: '#F2A33A',
+    danger: '#EF5350',
+  },
+} as const;
+
+export const StudioColors = {
   light: {
     text: '#191917',
     textSecondary: '#66625A',
@@ -14,7 +46,6 @@ export const Colors = {
     backgroundElement: '#EBE6DC',
     backgroundSelected: '#DFD9CC',
     border: '#D6CFC2',
-    /** Fainter than `border`, for outlining cards rather than dividing things. */
     borderSubtle: '#E2DCD0',
     tint: '#1E4D45',
     tintSoft: '#DDE7E3',
@@ -42,17 +73,25 @@ export const Colors = {
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
 
 /**
- * Spectral for editorial titles and hero numbers, IBM Plex Mono for timers and technical labels;
- * body text stays in the system font. Loaded at runtime in the root layout (so it ships by OTA update).
+ * Nunito for the classic UI; Spectral + IBM Plex Mono for the experimental Studio UI.
+ * Loaded at runtime in the root layout (so they ship by OTA update).
  */
 export const Fonts = {
-  display: 'Spectral',
+  display: 'Nunito',
+  studioDisplay: 'Spectral',
   mono: 'IBMPlexMono',
 } as const;
 
 export const DISPLAY_FONT_FACES = [
   {
     fontFamily: Fonts.display,
+    fontDefinitions: [
+      { path: require('@/assets/fonts/Nunito_700Bold.ttf'), weight: 700 },
+      { path: require('@/assets/fonts/Nunito_800ExtraBold.ttf'), weight: 800 },
+    ],
+  },
+  {
+    fontFamily: Fonts.studioDisplay,
     fontDefinitions: [
       { path: require('@/assets/fonts/Spectral-Medium.ttf'), weight: 500 },
       { path: require('@/assets/fonts/Spectral-SemiBold.ttf'), weight: 600 },
@@ -86,6 +125,14 @@ export const Spacing = {
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 
 export const Radius = {
+  small: 8,
+  medium: 12,
+  large: 20,
+  xl: 28,
+  full: 999,
+} as const;
+
+export const StudioRadius = {
   small: 6,
   medium: 10,
   large: 14,
@@ -94,16 +141,26 @@ export const Radius = {
 } as const;
 
 /**
- * Surface framing. Uses crisp architectural hairlines in both light and dark mode rather than
- * soft drop shadows, so surfaces sit quietly on the canvas like printed studio cards.
+ * Card elevation. Classic light mode lifts cards with a soft shadow; Studio mode uses crisp
+ * architectural hairlines in both light and dark mode.
  */
 export const Elevation = {
   light: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.light.border,
+    boxShadow: '0 1px 2px rgba(11, 26, 25, 0.04), 0 6px 20px rgba(11, 26, 25, 0.06)',
   },
   dark: {
     borderWidth: 1,
     borderColor: Colors.dark.borderSubtle,
+  },
+} as const;
+
+export const StudioElevation = {
+  light: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: StudioColors.light.border,
+  },
+  dark: {
+    borderWidth: 1,
+    borderColor: StudioColors.dark.borderSubtle,
   },
 } as const;

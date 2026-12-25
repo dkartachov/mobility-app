@@ -22,6 +22,7 @@ import { useStats, useWeekDays } from '@/db/sessions';
 import { formatDuration, todayKey } from '@/lib/dates';
 import { milestoneProgress } from '@/lib/milestones';
 import { markCelebrated, wasCelebrated } from '@/lib/training-celebration';
+import { useExperimentalUi } from '@/lib/ui-style-preference';
 import { useTheme } from '@/hooks/use-theme';
 
 /** Matches the side padding of `Screen`. */
@@ -36,6 +37,7 @@ const ENTER_MS = 400;
 
 export default function DashboardScreen() {
   const theme = useTheme();
+  const studio = useExperimentalUi();
   const { width } = useWindowDimensions();
   const stats = useStats();
   const weekDays = useWeekDays();
@@ -72,36 +74,78 @@ export default function DashboardScreen() {
 
   const trainedAllWeek = weekDays?.every((day) => day.trained) ?? false;
   const trainedCount = weekDays?.filter((day) => day.trained).length ?? 0;
-  const trainingMessage = trainedAllWeek
-    ? '7 of 7 days this week'
-    : stats.trainedToday
-      ? `${trainedCount} of 7 days · Trained today`
-      : stats.sessionCount > 0
-        ? `${trainedCount} of 7 days this week`
-        : 'Start your first session';
+  const trainingMessage = studio
+    ? trainedAllWeek
+      ? '7 of 7 days this week'
+      : stats.trainedToday
+        ? `${trainedCount} of 7 days · Trained today`
+        : stats.sessionCount > 0
+          ? `${trainedCount} of 7 days this week`
+          : 'Start your first session'
+    : trainedAllWeek
+      ? 'You trained all week!'
+      : stats.trainedToday
+        ? 'You trained today. Nice work!'
+        : stats.sessionCount > 0
+          ? "You haven't trained yet today."
+          : 'Complete a session to get started.';
 
   return (
     <Screen
       eyebrow={new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}
-      title={profile?.firstName ? `${profile.firstName}'s progress` : 'Progress'}
-      gap={Spacing.four}>
+      title={
+        studio
+          ? profile?.firstName
+            ? `${profile.firstName}'s progress`
+            : 'Progress'
+          : profile?.firstName
+            ? `Hi, ${profile.firstName}`
+            : 'Dashboard'
+      }
+      gap={studio ? Spacing.four : Spacing.three}>
       <Animated.View entering={enterCard(0)}>
         <PressableScale
           accessibilityRole="button"
           accessibilityLabel={`Training days. ${trainingMessage}`}
-          pressedScale={0.985}
+          pressedScale={studio ? 0.985 : undefined}
           onPress={() => router.navigate('/training-days')}
-          style={[
-            styles.trainingSection,
-            { borderTopColor: theme.border, borderBottomColor: theme.border },
-          ]}>
-          <View style={styles.trainingHeader}>
-            <ThemedText type="eyebrow" themeColor={trainedAllWeek ? 'trained' : 'textSecondary'} style={styles.trainingMessage}>
-              {trainingMessage}
-            </ThemedText>
-            <Icon name={{ ios: 'chevron.right', android: 'chevron_right' }} color="textSecondary" size={14} />
-          </View>
-          {weekDays && <WeekStrip days={weekDays} celebration={celebration} delayMs={ANIMATION_DELAY_MS + 150} />}
+          style={
+            studio
+              ? [styles.trainingSection, { borderTopColor: theme.border, borderBottomColor: theme.border }]
+              : undefined
+          }>
+          {studio ? (
+            <>
+              <View style={styles.trainingHeader}>
+                <ThemedText
+                  type="eyebrow"
+                  themeColor={trainedAllWeek ? 'trained' : 'textSecondary'}
+                  style={styles.trainingMessage}>
+                  {trainingMessage}
+                </ThemedText>
+                <Icon name={{ ios: 'chevron.right', android: 'chevron_right' }} color="textSecondary" size={14} />
+              </View>
+              {weekDays && <WeekStrip days={weekDays} celebration={celebration} delayMs={ANIMATION_DELAY_MS + 150} />}
+            </>
+          ) : (
+            <Card
+              style={[
+                styles.trainingCard,
+                trainedAllWeek && {
+                  borderWidth: 1,
+                  borderColor: `${theme.trained}80`,
+                  boxShadow: `0 0 16px ${theme.trained}59`,
+                },
+              ]}>
+              <View style={styles.trainingHeader}>
+                <ThemedText type="smallBold" style={styles.trainingMessage}>
+                  {trainingMessage}
+                </ThemedText>
+                <Icon name={{ ios: 'chevron.right', android: 'chevron_right' }} color="textSecondary" size={14} />
+              </View>
+              {weekDays && <WeekStrip days={weekDays} celebration={celebration} delayMs={ANIMATION_DELAY_MS + 150} />}
+            </Card>
+          )}
         </PressableScale>
       </Animated.View>
 
@@ -231,6 +275,9 @@ function enterCard(order: number) {
 }
 
 const styles = StyleSheet.create({
+  trainingCard: {
+    gap: Spacing.twoAndHalf,
+  },
   trainingSection: {
     gap: Spacing.three,
     paddingVertical: Spacing.three,

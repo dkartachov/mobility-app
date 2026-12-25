@@ -17,6 +17,7 @@ import { scheduleOnUI } from 'react-native-worklets';
 import Svg, { Path } from 'react-native-svg';
 
 import { useColorScheme } from '@/lib/theme-preference';
+import { useExperimentalUi } from '@/lib/ui-style-preference';
 import { figureSlotCount, frameAt, stageClip, trailedPart, type Clip3D, type FigureFrame, type Part } from '@/lib/rig3d';
 
 /** The time at which a clip arrives at its nth keyframe. Its whole length, for the last one. */
@@ -58,8 +59,24 @@ function useClipTime(clip: Clip3D, playing: boolean, paused: boolean, still: boo
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
-/** Warm Studio (light) and Nocturnal Calm (dark) palettes for the 3D isometric figure stage. */
+/** Classic mint-teal palette and experimental Warm Studio (light) / Nocturnal Calm (dark) palettes. */
 const PALETTES = {
+  classic: {
+    background: '#E3EEEC',
+    mat: '#D0E6E2',
+    near: '#0B776C',
+    far: '#7DC4BA',
+    shadow: '#0B3B36',
+    accent: '#F08A4B',
+    strap: '#D9443B',
+    /** The sides of a piece of scenery: its top, then the side turned more toward the camera, then the other. */
+    scenery: { light: '#C9DDD9', mid: '#B4CFCA', dark: '#A3C2BC' },
+    /** The screen is lit like an old LCD, with the reading in dark segments on it. */
+    phone: { body: '#22302E', screen: '#8FB5AE', reading: '#13211F', band: '#3E4D4B' },
+    tape: { strip: '#E9C46A', marks: '#5B4A1E' },
+    dumbbell: { handle: '#3E4D4B', weight: '#22302E' },
+    badge: { background: '#FFFFFF', text: '#0B3B36' },
+  },
   light: {
     background: '#EAE4D8',
     mat: '#DDD5C6',
@@ -68,9 +85,7 @@ const PALETTES = {
     shadow: '#191917',
     accent: '#C4653F',
     strap: '#B33A2E',
-    /** The sides of a piece of scenery: its top, then the side turned more toward the camera, then the other. */
     scenery: { light: '#D8D0C0', mid: '#C8BFAE', dark: '#B7AD9A' },
-    /** The screen is lit like an old LCD, with the reading in dark segments on it. */
     phone: { body: '#262522', screen: '#9AA89F', reading: '#191917', band: '#494640' },
     tape: { strip: '#D9B662', marks: '#5B4A1E' },
     dumbbell: { handle: '#494640', weight: '#262522' },
@@ -297,7 +312,8 @@ export function ExerciseFigure3D({
   still?: boolean;
 }) {
   const scheme = useColorScheme();
-  const colors = PALETTES[scheme === 'dark' ? 'dark' : 'light'];
+  const studio = useExperimentalUi();
+  const colors = studio ? PALETTES[scheme === 'dark' ? 'dark' : 'light'] : PALETTES.classic;
   const time = useClipTime(clip, playing, paused, still);
   const stage = useMemo(() => stageClip(clip), [clip]);
   const view = stage.view;

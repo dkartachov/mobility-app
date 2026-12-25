@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/button';
+import { Card } from '@/components/card';
 import { Icon } from '@/components/icon';
 import { MilestoneBadges } from '@/components/milestone-badges';
 import { MilestoneRing } from '@/components/milestone-ring';
@@ -16,6 +17,7 @@ import { SEX_LABELS, useProfile } from '@/db/profile';
 import { useStats } from '@/db/sessions';
 import { useTheme } from '@/hooks/use-theme';
 import { ageFromDateKey, formatDateKey, formatDuration } from '@/lib/dates';
+import { useExperimentalUi } from '@/lib/ui-style-preference';
 
 const AVATAR_SIZE = 96;
 /** The milestone ring sits this far outside the avatar. */
@@ -26,6 +28,7 @@ const ANIMATION_DELAY_MS = 200;
 
 export default function ProfileScreen() {
   const theme = useTheme();
+  const studio = useExperimentalUi();
   const profile = useProfile();
   const stats = useStats();
 
@@ -46,6 +49,54 @@ export default function ProfileScreen() {
     profile.sex && SEX_LABELS[profile.sex],
   ].filter(Boolean);
 
+  const profileInner = (
+    <>
+      <MilestoneRing
+        totalSeconds={stats?.totalSeconds ?? 0}
+        size={AVATAR_SIZE + (RING_GAP + RING_THICKNESS) * 2}
+        thickness={RING_THICKNESS}
+        play={opened && stats !== undefined}
+        delayMs={ANIMATION_DELAY_MS}>
+        <Avatar photoFile={profile.photoFile} initials={initials} size={AVATAR_SIZE} />
+      </MilestoneRing>
+      <View style={[styles.profileText, studio && styles.studioProfileText]}>
+        <ThemedText type="subtitle">{fullName || 'Your name'}</ThemedText>
+        {details.length > 0 && <ThemedText themeColor="textSecondary">{details.join(' · ')}</ThemedText>}
+        {stats?.firstSessionDate && (
+          <ThemedText type={studio ? 'mono' : 'small'} themeColor="textSecondary">
+            {studio ? `Since ${formatDateKey(stats.firstSessionDate)}` : `Training since ${formatDateKey(stats.firstSessionDate)}`}
+          </ThemedText>
+        )}
+      </View>
+
+      <View style={styles.editButton}>
+        <Button title="Edit profile" variant="secondary" onPress={() => router.navigate('/edit-profile')} />
+      </View>
+    </>
+  );
+
+  const statsInner = stats && (
+    <>
+      <Stat value={formatDuration(stats.totalSeconds)} label={studio ? 'Time' : 'Mobility time'} studio={studio} />
+      <View style={[styles.divider, { backgroundColor: theme.border }]} />
+      <Stat value={String(stats.sessionCount)} label={stats.sessionCount === 1 ? 'Session' : 'Sessions'} studio={studio} />
+      <View style={[styles.divider, { backgroundColor: theme.border }]} />
+      <Stat
+        value={String(stats.trainedDayCount)}
+        label={
+          studio
+            ? stats.trainedDayCount === 1
+              ? 'Day'
+              : 'Days'
+            : stats.trainedDayCount === 1
+              ? 'Day trained'
+              : 'Days trained'
+        }
+        studio={studio}
+      />
+    </>
+  );
+
   return (
     <Screen
       title="Profile"
@@ -55,43 +106,32 @@ export default function ProfileScreen() {
           accessibilityLabel="Settings"
           hitSlop={Spacing.two}
           onPress={() => router.navigate('/settings')}
-          style={[styles.settingsButton, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
-          <Icon name={{ ios: 'gearshape.fill', android: 'settings' }} size={20} color="text" />
+          style={[
+            styles.settingsButton,
+            studio && styles.studioSettingsButton,
+            { backgroundColor: theme.backgroundElement, borderColor: theme.border },
+          ]}>
+          <Icon
+            name={{ ios: 'gearshape.fill', android: 'settings' }}
+            size={studio ? 20 : 22}
+            color={studio ? 'text' : 'textSecondary'}
+          />
         </PressableScale>
       }>
-      <View style={styles.profileHeader}>
-        <MilestoneRing
-          totalSeconds={stats?.totalSeconds ?? 0}
-          size={AVATAR_SIZE + (RING_GAP + RING_THICKNESS) * 2}
-          thickness={RING_THICKNESS}
-          play={opened && stats !== undefined}
-          delayMs={ANIMATION_DELAY_MS}>
-          <Avatar photoFile={profile.photoFile} initials={initials} size={AVATAR_SIZE} />
-        </MilestoneRing>
-        <View style={styles.profileText}>
-          <ThemedText type="subtitle">{fullName || 'Your name'}</ThemedText>
-          {details.length > 0 && <ThemedText themeColor="textSecondary">{details.join(' · ')}</ThemedText>}
-          {stats?.firstSessionDate && (
-            <ThemedText type="mono" themeColor="textSecondary">
-              Since {formatDateKey(stats.firstSessionDate)}
-            </ThemedText>
-          )}
-        </View>
-
-        <View style={styles.editButton}>
-          <Button title="Edit profile" variant="secondary" onPress={() => router.navigate('/edit-profile')} />
-        </View>
-      </View>
-
-      {stats && (
-        <View style={[styles.statsStrip, { borderTopColor: theme.border, borderBottomColor: theme.border }]}>
-          <Stat value={formatDuration(stats.totalSeconds)} label="Time" />
-          <View style={[styles.divider, { backgroundColor: theme.border }]} />
-          <Stat value={String(stats.sessionCount)} label={stats.sessionCount === 1 ? 'Session' : 'Sessions'} />
-          <View style={[styles.divider, { backgroundColor: theme.border }]} />
-          <Stat value={String(stats.trainedDayCount)} label={stats.trainedDayCount === 1 ? 'Day' : 'Days'} />
-        </View>
+      {studio ? (
+        <View style={styles.profileHeader}>{profileInner}</View>
+      ) : (
+        <Card style={styles.profileCard}>{profileInner}</Card>
       )}
+
+      {stats &&
+        (studio ? (
+          <View style={[styles.statsStrip, { borderTopColor: theme.border, borderBottomColor: theme.border }]}>
+            {statsInner}
+          </View>
+        ) : (
+          <Card style={styles.statsCard}>{statsInner}</Card>
+        ))}
 
       {stats && (
         <View style={styles.milestones}>
@@ -103,13 +143,13 @@ export default function ProfileScreen() {
   );
 }
 
-function Stat({ value, label }: { value: string; label: string }) {
+function Stat({ value, label, studio }: { value: string; label: string; studio: boolean }) {
   return (
-    <View accessible accessibilityLabel={`${label}: ${value}`} style={styles.stat}>
+    <View accessible accessibilityLabel={`${label}: ${value}`} style={[styles.stat, studio && styles.studioStat]}>
       <ThemedText type="subtitle" numberOfLines={1} adjustsFontSizeToFit>
         {value}
       </ThemedText>
-      <ThemedText type="eyebrow" themeColor="textSecondary" numberOfLines={1} adjustsFontSizeToFit>
+      <ThemedText type={studio ? 'eyebrow' : 'small'} themeColor="textSecondary" numberOfLines={1} adjustsFontSizeToFit>
         {label}
       </ThemedText>
     </View>
@@ -117,6 +157,11 @@ function Stat({ value, label }: { value: string; label: string }) {
 }
 
 const styles = StyleSheet.create({
+  profileCard: {
+    alignItems: 'center',
+    gap: Spacing.three,
+    paddingVertical: Spacing.four,
+  },
   profileHeader: {
     alignItems: 'center',
     gap: Spacing.three,
@@ -124,10 +169,17 @@ const styles = StyleSheet.create({
   },
   profileText: {
     alignItems: 'center',
+    gap: Spacing.half,
+  },
+  studioProfileText: {
     gap: Spacing.one,
   },
   editButton: {
     alignSelf: 'stretch',
+  },
+  statsCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   statsStrip: {
     flexDirection: 'row',
@@ -139,6 +191,9 @@ const styles = StyleSheet.create({
   stat: {
     flex: 1,
     alignItems: 'center',
+    gap: Spacing.half,
+  },
+  studioStat: {
     gap: Spacing.one,
   },
   divider: {
@@ -149,11 +204,16 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
   },
   settingsButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  studioSettingsButton: {
     width: 40,
     height: 40,
     borderRadius: 20,
     borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 });

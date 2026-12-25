@@ -18,6 +18,7 @@ import { ExerciseVideo } from '@/components/exercise-video';
 import { Icon } from '@/components/icon';
 import { InstructionList } from '@/components/instruction-list';
 import { Pager, SWIPE_FOR_INSTRUCTIONS } from '@/components/pager';
+import { Pill } from '@/components/pill';
 import { PressableScale } from '@/components/pressable-scale';
 import { ReportButton } from '@/components/report-button';
 import { ScrollView } from '@/components/scroll-view';
@@ -26,13 +27,13 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { TimeoutOverlay } from '@/components/timeout-overlay';
 import { TimerBar, useCountdownProgress } from '@/components/timer-bar';
-import { Elevation, Fonts, Radius, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { Fonts, Radius, Spacing, StudioRadius } from '@/constants/theme';
+import { useElevation, useTheme } from '@/hooks/use-theme';
 import { useWorkoutCues } from '@/hooks/use-workout-cues';
 import { getShortTimeouts } from '@/lib/dev-settings';
 import { haptic } from '@/lib/haptics';
-import { useColorScheme } from '@/lib/theme-preference';
 import { TIMEOUT_EXTEND_SECONDS, getTimeoutSeconds } from '@/lib/timeout-preference';
+import { useExperimentalUi } from '@/lib/ui-style-preference';
 import { SHORT_TIMEOUT_SECONDS, exerciseStarts, formatClock, restsBeforeSet, type WorkoutStep } from '@/lib/workout';
 import { createPlayerReducer, msUntilNextChange, stepBufferMs } from '@/lib/workout-player';
 
@@ -86,6 +87,7 @@ export function WorkoutPlayer({
   canRate,
 }: WorkoutPlayerProps) {
   const insets = useSafeAreaInsets();
+  const studio = useExperimentalUi();
   const [reducer] = useState(() => createPlayerReducer(steps, bufferMs, sideSwitchBufferMs, setRestBufferMs));
   const [starts] = useState(() => exerciseStarts(steps));
   const [state, dispatch] = useReducer(reducer, {
@@ -205,37 +207,46 @@ export function WorkoutPlayer({
           filling={state.phase === 'active'}
           span={segmentSpan}
         />
-        <View style={styles.metaRow}>
-          <ThemedText type="mono" themeColor="textSecondary">
-            {`Exercise ${exerciseNumber} of ${exerciseCount}`}
-          </ThemedText>
-          <ThemedText type="mono" themeColor="textSecondary">
-            ·
-          </ThemedText>
-          <ThemedText type="mono" themeColor="textSecondary">
-            {step.exercise.active ? 'Active' : 'Passive'}
-          </ThemedText>
-          {step.set && (
-            <>
-              <ThemedText type="mono" themeColor="textSecondary">
-                ·
-              </ThemedText>
-              <ThemedText type="mono" themeColor="tint">
-                {`Set ${step.set} of ${step.sets}`}
-              </ThemedText>
-            </>
-          )}
-          {step.side && (
-            <>
-              <ThemedText type="mono" themeColor="textSecondary">
-                ·
-              </ThemedText>
-              <ThemedText type="mono" themeColor="tint">
-                {`Side ${step.side} of 2`}
-              </ThemedText>
-            </>
-          )}
-        </View>
+        {studio ? (
+          <View style={styles.metaRow}>
+            <ThemedText type="mono" themeColor="textSecondary">
+              {`Exercise ${exerciseNumber} of ${exerciseCount}`}
+            </ThemedText>
+            <ThemedText type="mono" themeColor="textSecondary">
+              ·
+            </ThemedText>
+            <ThemedText type="mono" themeColor="textSecondary">
+              {step.exercise.active ? 'Active' : 'Passive'}
+            </ThemedText>
+            {step.set && (
+              <>
+                <ThemedText type="mono" themeColor="textSecondary">
+                  ·
+                </ThemedText>
+                <ThemedText type="mono" themeColor="tint">
+                  {`Set ${step.set} of ${step.sets}`}
+                </ThemedText>
+              </>
+            )}
+            {step.side && (
+              <>
+                <ThemedText type="mono" themeColor="textSecondary">
+                  ·
+                </ThemedText>
+                <ThemedText type="mono" themeColor="tint">
+                  {`Side ${step.side} of 2`}
+                </ThemedText>
+              </>
+            )}
+          </View>
+        ) : (
+          <View style={styles.tags}>
+            <Pill label={`Exercise ${exerciseNumber} of ${exerciseCount}`} />
+            <Pill label={step.exercise.active ? 'Active' : 'Passive'} />
+            {step.set && <Pill label={`Set ${step.set} of ${step.sets}`} tone="accent" />}
+            {step.side && <Pill label={`Side ${step.side} of 2`} tone="accent" />}
+          </View>
+        )}
       </View>
 
       {/* Takes up whatever space is left, so long names or instructions scroll instead of moving the timer. */}
@@ -271,7 +282,7 @@ export function WorkoutPlayer({
               <ThemedText
                 type="stat"
                 themeColor={finalSeconds ? 'tint' : 'text'}
-                style={styles.clock}
+                style={studio ? styles.studioClock : styles.clock}
                 accessibilityLiveRegion="polite">
                 {formatClock(secondsLeft)}
               </ThemedText>
@@ -362,7 +373,8 @@ type ControlButtonProps = {
 
 function ControlButton({ label, icon, onPress, primary, disabled, glow, finishes }: ControlButtonProps) {
   const theme = useTheme();
-  const scheme = useColorScheme();
+  const elevation = useElevation();
+  const studio = useExperimentalUi();
   // CSS animations don't follow the reduce motion setting themselves, so it gets a still halo instead.
   const reducedMotion = useReducedMotion();
 
@@ -387,8 +399,10 @@ function ControlButton({ label, icon, onPress, primary, disabled, glow, finishes
         style={[
           styles.control,
           primary
-            ? { backgroundColor: theme.tint }
-            : [{ backgroundColor: theme.backgroundElement }, Elevation[scheme]],
+            ? studio
+              ? { backgroundColor: theme.tint }
+              : { backgroundColor: theme.tint, boxShadow: `0 6px 16px ${theme.tint}55` }
+            : [{ backgroundColor: theme.backgroundElement }, elevation],
           disabled && styles.disabled,
         ]}>
         <Icon name={icon} size={26} color={primary ? 'onTint' : 'text'} />
@@ -400,7 +414,8 @@ function ControlButton({ label, icon, onPress, primary, disabled, glow, finishes
 /** Sits beside the clock, so it doesn't crowd the row of controls or get pressed instead of them. */
 function TimeoutButton({ onPress, disabled }: { onPress: () => void; disabled: boolean }) {
   const theme = useTheme();
-  const scheme = useColorScheme();
+  const elevation = useElevation();
+  const studio = useExperimentalUi();
 
   return (
     <PressableScale
@@ -413,11 +428,12 @@ function TimeoutButton({ onPress, disabled }: { onPress: () => void; disabled: b
       }}
       style={[
         styles.timeoutButton,
+        studio && styles.studioTimeoutButton,
         { backgroundColor: theme.backgroundElement },
-        Elevation[scheme],
+        elevation,
         disabled && styles.disabled,
       ]}>
-      <ThemedText type="mono">Timeout</ThemedText>
+      <ThemedText type={studio ? 'mono' : 'smallBold'}>Timeout</ThemedText>
     </PressableScale>
   );
 }
@@ -511,6 +527,11 @@ const styles = StyleSheet.create({
   segmentFill: {
     height: '100%',
   },
+  tags: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.two,
+  },
   metaRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -535,6 +556,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   clock: {
+    fontSize: 64,
+    lineHeight: 72,
+    letterSpacing: -2,
+  },
+  studioClock: {
     fontFamily: Fonts.mono,
     fontSize: 56,
     lineHeight: 64,
@@ -544,10 +570,14 @@ const styles = StyleSheet.create({
   timeoutButton: {
     position: 'absolute',
     right: 0,
-    minHeight: 40,
+    minHeight: 44,
     justifyContent: 'center',
     paddingHorizontal: Spacing.twoAndHalf,
-    borderRadius: Radius.small,
+    borderRadius: Radius.full,
+  },
+  studioTimeoutButton: {
+    minHeight: 40,
+    borderRadius: StudioRadius.small,
     borderCurve: 'continuous',
   },
   progress: {

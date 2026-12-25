@@ -3,9 +3,12 @@ import { useEffect } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
-import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { Fonts, Radius, Spacing, StudioRadius } from '@/constants/theme';
+import { STUDIO_EXERCISE_PHOTOS } from '@/data/exercise-photos-studio';
 import type { Exercise } from '@/data/exercises';
 import type { ExerciseRating } from '@/db/exercise-ratings';
+import { useColorScheme } from '@/lib/theme-preference';
+import { useExperimentalUi } from '@/lib/ui-style-preference';
 
 import { ExercisePhoto } from './exercise-photo';
 import { Icon } from './icon';
@@ -40,6 +43,7 @@ export function ExerciseTile({
   eggs?: ReadonlySet<string>;
   onFindEgg?: () => void;
 }) {
+  const studio = useExperimentalUi();
   const tags = [exercise.active ? 'Active' : 'Passive', exercise.twoSided && 'Both sides'].filter(
     (tag): tag is string => Boolean(tag)
   );
@@ -68,11 +72,15 @@ export function ExerciseTile({
       <View style={styles.tile}>
         <TilePhoto exercise={exercise} found={found} />
         <View style={styles.text}>
-          <ThemedText type="smallBold" numberOfLines={2} style={styles.name}>
+          <ThemedText type="smallBold" numberOfLines={2} style={[styles.name, studio && styles.studioName]}>
             {exercise.name}
           </ThemedText>
           <View style={styles.tags}>
-            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={styles.meta}>
+            <ThemedText
+              type={studio ? 'mono' : 'small'}
+              themeColor="textSecondary"
+              numberOfLines={1}
+              style={[styles.meta, studio && styles.studioMeta]}>
               {tags.join(' · ')}
             </ThemedText>
             {rating && (
@@ -95,6 +103,11 @@ export function ExerciseTile({
 
 /** The photo, which turns over like a card to show the easter egg on its back once it's found. */
 function TilePhoto({ exercise, found }: { exercise: Exercise; found: boolean }) {
+  const scheme = useColorScheme();
+  const studio = useExperimentalUi();
+  const source = (studio ? STUDIO_EXERCISE_PHOTOS[exercise.id]?.[scheme] : undefined) ?? exercise.photo;
+  const photoStyle = studio ? [styles.photo, styles.studioPhoto] : styles.photo;
+
   const turned = useSharedValue(found ? 1 : 0);
   useEffect(() => {
     turned.set(withSpring(found ? 1 : 0, FLIP));
@@ -106,15 +119,15 @@ function TilePhoto({ exercise, found }: { exercise: Exercise; found: boolean }) 
     transform: [{ perspective: 400 }, { rotateY: `${turned.get() * 180 - 180}deg` }],
   }));
 
-  if (!exercise.easterEgg) return <ExercisePhoto source={exercise.photo} style={styles.photo} />;
+  if (!exercise.easterEgg) return <ExercisePhoto source={source} style={photoStyle} />;
 
   return (
-    <View style={styles.photo}>
+    <View style={photoStyle}>
       <Animated.View style={[styles.side, front]}>
-        <ExercisePhoto source={exercise.photo} style={styles.photo} />
+        <ExercisePhoto source={source} style={photoStyle} />
       </Animated.View>
       <Animated.View style={[styles.side, back]}>
-        <ExercisePhoto source={exercise.easterEgg.photo} style={styles.photo} />
+        <ExercisePhoto source={exercise.easterEgg.photo} style={photoStyle} />
       </Animated.View>
     </View>
   );
@@ -129,6 +142,9 @@ const styles = StyleSheet.create({
     aspectRatio: 1,
     borderRadius: Radius.large,
     borderCurve: 'continuous',
+  },
+  studioPhoto: {
+    borderRadius: StudioRadius.large,
   },
   side: {
     position: 'absolute',
@@ -146,6 +162,12 @@ const styles = StyleSheet.create({
     fontSize: 16,
     lineHeight: 20,
   },
+  studioName: {
+    fontFamily: Fonts.studioDisplay,
+    fontSize: 17,
+    lineHeight: 21,
+    fontWeight: 600,
+  },
   tags: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -155,5 +177,9 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     fontSize: 13,
     lineHeight: 18,
+  },
+  studioMeta: {
+    fontSize: 11,
+    lineHeight: 15,
   },
 });
