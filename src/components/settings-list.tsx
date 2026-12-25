@@ -8,6 +8,7 @@ import { haptic } from '@/lib/haptics';
 import { Card } from './card';
 import { Icon } from './icon';
 import { IconBadge } from './icon-badge';
+import { Pill } from './pill';
 import { ThemedText } from './themed-text';
 
 type IconName = Parameters<typeof Icon>[0]['name'];
@@ -68,6 +69,8 @@ function hasIcon(row: ReturnType<typeof Children.toArray>[number]) {
 
 type SettingsRowProps = {
   title: string;
+  /** Short badge next to the title, e.g. "Beta". */
+  badge?: string;
   /** A line under the title, for what the setting does or its state. */
   subtitle?: string;
   icon?: IconName;
@@ -90,6 +93,7 @@ type SettingsRowProps = {
 /** A row in a `SettingsGroup`: an icon, a title, and a value, control or chevron on the right. */
 export function SettingsRow({
   title,
+  badge,
   subtitle,
   icon,
   value,
@@ -108,7 +112,10 @@ export function SettingsRow({
       <View style={styles.rowLine}>
         {icon && <IconBadge name={icon} size={ROW_ICON_SIZE} />}
         <View style={styles.rowText}>
-          <ThemedText themeColor={tone}>{title}</ThemedText>
+          <View style={styles.titleRow}>
+            <ThemedText themeColor={tone}>{title}</ThemedText>
+            {badge && <Pill label={badge} tone="accent" size="small" />}
+          </View>
           {subtitle && (
             <ThemedText type="small" themeColor="textSecondary">
               {subtitle}
@@ -246,6 +253,11 @@ const styles = StyleSheet.create({
   },
   rowText: {
     flex: 1,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
   },
   disabled: {
     opacity: 0.45,

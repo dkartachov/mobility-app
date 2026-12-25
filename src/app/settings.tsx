@@ -126,14 +126,14 @@ export default function SettingsScreen() {
               }
             />
             <SettingsRow
-              title="Studio UI"
-              subtitle="Experimental editorial theme and layout"
+              title="New look"
+              badge="Beta"
               icon={{ ios: 'sparkles', android: 'auto_awesome' }}
               accessory={
                 <Switch
                   value={experimentalUi}
                   onValueChange={setExperimentalUiEnabled}
-                  accessibilityLabel="Studio UI"
+                  accessibilityLabel="New look"
                 />
               }
             />
