@@ -1,9 +1,10 @@
 import { Children, Fragment, isValidElement, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
-import { Radius, Spacing, type ThemeColor } from '@/constants/theme';
+import { Radius, Spacing, StudioRadius, type ThemeColor } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { haptic } from '@/lib/haptics';
+import { useExperimentalUi } from '@/lib/ui-style-preference';
 
 import { Card } from './card';
 import { Icon } from './icon';
@@ -37,11 +38,12 @@ export function SettingsSection({ title, footer, children }: { title?: string; f
 /** One card of settings rows, with a line between each. Children left out with `&&` don't count. */
 export function SettingsGroup({ children }: { children: ReactNode }) {
   const theme = useTheme();
+  const studio = useExperimentalUi();
   const rows = Children.toArray(children);
   return (
     <Card style={styles.group}>
       {/* Clips pressed rows to the rounded corners. Not on the card itself: on iOS that would clip its shadow too. */}
-      <View style={styles.groupClip}>
+      <View style={[styles.groupClip, studio && styles.studioGroupClip]}>
         {rows.map((child, index) => (
           <Fragment key={index}>
             {index > 0 && (
@@ -234,6 +236,9 @@ const styles = StyleSheet.create({
     borderRadius: Radius.large,
     borderCurve: 'continuous',
     overflow: 'hidden',
+  },
+  studioGroupClip: {
+    borderRadius: StudioRadius.large,
   },
   divider: {
     height: StyleSheet.hairlineWidth,
