@@ -8,19 +8,29 @@ import { StartTile } from '@/components/start-tile';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import { CLIPS_3D } from '@/data/clips-3d';
-import { EXERCISES } from '@/data/exercises';
+import { EXERCISES, type Exercise } from '@/data/exercises';
 import { scoreAreaLabel } from '@/data/mobility-score';
 import { useLastSession } from '@/db/sessions';
 import { useFocusPlan } from '@/hooks/use-focus-plan';
 import { useElevation, useTheme } from '@/hooks/use-theme';
 import { formatDuration, formatRecentDay } from '@/lib/dates';
+import type { Clip3D } from '@/lib/rig3d';
 import { useExperimentalUi } from '@/lib/ui-style-preference';
-import { DAILY_MINUTES } from '@/lib/workout';
+import { DAILY_MINUTES, WIND_DOWN_EXERCISES } from '@/lib/workout';
 
 /** From this hour the wind-down routine takes the featured tile, and the focus routine before it. */
 const EVENING_HOUR = 18;
 
 const LENGTHS = `${DAILY_MINUTES[0]}–${DAILY_MINUTES[DAILY_MINUTES.length - 1]} min`;
+
+/** Chosen once per app open so the hero figure refreshes each launch without flickering between tabs. */
+const LAUNCH_PICK = Math.random();
+
+function pickClip(pool: readonly Exercise[], fallback: Clip3D): Clip3D {
+  const withClip = pool.filter((e): e is Exercise & { animation: Clip3D } => e.animation !== undefined);
+  if (withClip.length === 0) return fallback;
+  return withClip[Math.floor(LAUNCH_PICK * withClip.length)].animation;
+}
 
 function greeting(hour: number) {
   if (hour < 12) return 'Good morning';
@@ -41,11 +51,12 @@ export default function StartScreen() {
       : 'Pick a routine or browse exercises.';
 
   const focusReady = areas.length > 0;
+  const focusPool = focusReady ? EXERCISES.filter((e) => e.areas.some((area) => areas.includes(area))) : EXERCISES;
   const focus = {
     title: 'Focus',
     subtitle: focusReady ? areas.map(scoreAreaLabel).join(' · ') : 'Take a test to find your focus areas',
     image: require('@/assets/images/focus.jpg'),
-    clip: CLIPS_3D.NINETY_TO_NINETY_3D,
+    clip: pickClip(focusPool, CLIPS_3D.NINETY_TO_NINETY_3D),
     onPress: () => router.navigate('/focus'),
     // Without a test there's nothing to focus on yet, so it opens the routine's screen to explain.
     onStart: focusReady
@@ -60,7 +71,7 @@ export default function StartScreen() {
     title: 'Wind down',
     subtitle: 'Gentle stretches to end the day',
     image: require('@/assets/images/wind-down.jpg'),
-    clip: CLIPS_3D.BUTTERFLY_3D,
+    clip: pickClip(WIND_DOWN_EXERCISES, CLIPS_3D.BUTTERFLY_3D),
     onPress: () => router.navigate('/wind-down'),
     onStart: (minutes: number) => router.navigate({ pathname: '/workout', params: { minutes, routine: 'wind-down' } }),
   };
