@@ -16,6 +16,8 @@ import Animated, {
 import { scheduleOnUI } from 'react-native-worklets';
 import Svg, { Path } from 'react-native-svg';
 
+import { useColorScheme } from '@/lib/theme-preference';
+import { useExperimentalUi } from '@/lib/ui-style-preference';
 import { figureSlotCount, frameAt, stageClip, trailedPart, type Clip3D, type FigureFrame, type Part } from '@/lib/rig3d';
 
 /** The time at which a clip arrives at its nth keyframe. Its whole length, for the last one. */
@@ -26,20 +28,21 @@ function keyframeTime(clip: Clip3D, index: number): number {
 }
 
 /**
- * Loops a clip's time for as long as it's on screen, or holds its key pose if reduced motion is on.
- * While not `playing` it waits on its first frame, and starts from the beginning once it is.
- * While `paused` it freezes where it is, and carries on from that frame once it isn't.
+ * Loops a clip's time for as long as it's on screen, or holds its key pose if reduced motion is on
+ * or `still` is requested. While not `playing` it waits on its first frame, and starts from the
+ * beginning once it is. While `paused` it freezes where it is, and carries on from that frame once it isn't.
  */
-function useClipTime(clip: Clip3D, playing: boolean, paused: boolean) {
+function useClipTime(clip: Clip3D, playing: boolean, paused: boolean, still: boolean) {
   const reducedMotion = useReducedMotion();
+  const frozen = reducedMotion || still;
   const time = useSharedValue(keyframeTime(clip, clip.stillFrame));
 
   useEffect(() => {
-    time.set(reducedMotion ? keyframeTime(clip, clip.stillFrame) : 0);
-  }, [clip, playing, reducedMotion, time]);
+    time.set(frozen ? keyframeTime(clip, clip.stillFrame) : 0);
+  }, [clip, playing, frozen, time]);
 
   useEffect(() => {
-    if (reducedMotion || !playing || paused) return;
+    if (frozen || !playing || paused) return;
     const duration = keyframeTime(clip, clip.keyframes.length - 1);
     const easing = Easing.linear;
     // Runs on the UI thread, after the reset above, so it reads the frame a pause stopped on.
@@ -49,30 +52,62 @@ function useClipTime(clip: Clip3D, playing: boolean, paused: boolean) {
       time.set(from === 0 ? loop : withSequence(withTiming(duration, { duration: duration - from, easing }), loop));
     });
     return () => cancelAnimation(time);
-  }, [clip, playing, paused, reducedMotion, time]);
+  }, [clip, playing, paused, frozen, time]);
 
   return time;
 }
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
-/** The first engine's palette, plus an accent for the part of the body an exercise is about. */
-const COLORS = {
-  background: '#E3EEEC',
-  mat: '#D0E6E2',
-  near: '#0B776C',
-  far: '#7DC4BA',
-  shadow: '#0B3B36',
-  accent: '#F08A4B',
-  strap: '#D9443B',
-  /** The sides of a piece of scenery: its top, then the side turned more toward the camera, then the other. */
-  scenery: { light: '#C9DDD9', mid: '#B4CFCA', dark: '#A3C2BC' },
-  /** The screen is lit like an old LCD, with the reading in dark segments on it. */
-  phone: { body: '#22302E', screen: '#8FB5AE', reading: '#13211F', band: '#3E4D4B' },
-  tape: { strip: '#E9C46A', marks: '#5B4A1E' },
-  dumbbell: { handle: '#3E4D4B', weight: '#22302E' },
-  badge: { background: '#FFFFFF', text: '#0B3B36' },
-};
+/** Classic mint-teal palette and experimental Warm Studio (light) / Nocturnal Calm (dark) palettes. */
+const PALETTES = {
+  classic: {
+    background: '#E3EEEC',
+    mat: '#D0E6E2',
+    near: '#0B776C',
+    far: '#7DC4BA',
+    shadow: '#0B3B36',
+    accent: '#F08A4B',
+    strap: '#D9443B',
+    /** The sides of a piece of scenery: its top, then the side turned more toward the camera, then the other. */
+    scenery: { light: '#C9DDD9', mid: '#B4CFCA', dark: '#A3C2BC' },
+    /** The screen is lit like an old LCD, with the reading in dark segments on it. */
+    phone: { body: '#22302E', screen: '#8FB5AE', reading: '#13211F', band: '#3E4D4B' },
+    tape: { strip: '#E9C46A', marks: '#5B4A1E' },
+    dumbbell: { handle: '#3E4D4B', weight: '#22302E' },
+    badge: { background: '#FFFFFF', text: '#0B3B36' },
+  },
+  light: {
+    background: '#EAE4D8',
+    mat: '#DDD5C6',
+    near: '#1E4D45',
+    far: '#7A9E96',
+    shadow: '#191917',
+    accent: '#C4653F',
+    strap: '#B33A2E',
+    scenery: { light: '#D8D0C0', mid: '#C8BFAE', dark: '#B7AD9A' },
+    phone: { body: '#262522', screen: '#9AA89F', reading: '#191917', band: '#494640' },
+    tape: { strip: '#D9B662', marks: '#5B4A1E' },
+    dumbbell: { handle: '#494640', weight: '#262522' },
+    badge: { background: '#F4F1EA', text: '#191917' },
+  },
+  dark: {
+    background: '#1D1B18',
+    mat: '#272420',
+    near: '#73A396',
+    far: '#456159',
+    shadow: '#0A0908',
+    accent: '#D99B43',
+    strap: '#E06C61',
+    scenery: { light: '#35312B', mid: '#2C2823', dark: '#23201C' },
+    phone: { body: '#3B3731', screen: '#7D8E86', reading: '#141311', band: '#57524A' },
+    tape: { strip: '#C9A452', marks: '#3D3114' },
+    dumbbell: { handle: '#57524A', weight: '#3B3731' },
+    badge: { background: '#2A2723', text: '#EDEAE2' },
+  },
+} as const;
+
+type FigurePalette = (typeof PALETTES)[keyof typeof PALETTES];
 
 /** How far the background shows around each part of the body, so limbs that cross stay apart. */
 const OUTLINE = 4.5;
@@ -88,7 +123,7 @@ const FLOOR_LINE = 4;
  * side of it, or over it. The strap that holds it on goes over the limb and behind the phone, like
  * an armband, so it doesn't hide the reading.
  */
-function PhoneLayer({ frame, index, over }: { frame: SharedValue<FigureFrame>; index: number; over: boolean }) {
+function PhoneLayer({ frame, index, over, colors }: { frame: SharedValue<FigureFrame>; index: number; over: boolean; colors: FigurePalette }) {
   const shown = (f: FigureFrame) => {
     'worklet';
     return !f.slots[index].hand && f.phone.part === f.slots[index].part && f.phone.over === over;
@@ -111,10 +146,10 @@ function PhoneLayer({ frame, index, over }: { frame: SharedValue<FigureFrame>; i
   });
   return (
     <>
-      {over && <AnimatedPath animatedProps={band} fill="none" stroke={COLORS.phone.band} strokeWidth={5} strokeLinecap="round" />}
-      <AnimatedPath animatedProps={body} fill={COLORS.phone.body} stroke={COLORS.background} strokeWidth={2} strokeLinejoin="round" />
-      <AnimatedPath animatedProps={screen} fill={COLORS.phone.screen} />
-      <AnimatedPath animatedProps={reading} fill="none" stroke={COLORS.phone.reading} strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" />
+      {over && <AnimatedPath animatedProps={band} fill="none" stroke={colors.phone.band} strokeWidth={5} strokeLinecap="round" />}
+      <AnimatedPath animatedProps={body} fill={colors.phone.body} stroke={colors.background} strokeWidth={2} strokeLinejoin="round" />
+      <AnimatedPath animatedProps={screen} fill={colors.phone.screen} />
+      <AnimatedPath animatedProps={reading} fill="none" stroke={colors.phone.reading} strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" />
     </>
   );
 }
@@ -125,7 +160,17 @@ function PhoneLayer({ frame, index, over }: { frame: SharedValue<FigureFrame>; i
  * like the body. Where the far half is in front of the upper arm, it goes over the arm instead
  * (`raised`), with the forearm and hand drawn again over it in the arm's colors.
  */
-function DumbbellLayer({ frame, index, stage }: { frame: SharedValue<FigureFrame>; index: number; stage: 'under' | 'raised' | 'over' }) {
+function DumbbellLayer({
+  frame,
+  index,
+  stage,
+  colors,
+}: {
+  frame: SharedValue<FigureFrame>;
+  index: number;
+  stage: 'under' | 'raised' | 'over';
+  colors: FigurePalette;
+}) {
   const dumbbellOf = (f: FigureFrame) => {
     'worklet';
     const slot = f.slots[index];
@@ -159,13 +204,13 @@ function DumbbellLayer({ frame, index, stage }: { frame: SharedValue<FigureFrame
   });
   return (
     <>
-      <AnimatedPath animatedProps={handle} fill={COLORS.dumbbell.handle} stroke={COLORS.background} strokeWidth={DUMBBELL_OUTLINE} />
-      <AnimatedPath animatedProps={weight} fill={COLORS.dumbbell.weight} stroke={COLORS.background} strokeWidth={DUMBBELL_OUTLINE} strokeLinejoin="round" />
+      <AnimatedPath animatedProps={handle} fill={colors.dumbbell.handle} stroke={colors.background} strokeWidth={DUMBBELL_OUTLINE} />
+      <AnimatedPath animatedProps={weight} fill={colors.dumbbell.weight} stroke={colors.background} strokeWidth={DUMBBELL_OUTLINE} strokeLinejoin="round" />
       {stage === 'raised' && (
         <>
-          <AnimatedPath animatedProps={far} fill={COLORS.far} />
-          <AnimatedPath animatedProps={near} fill={COLORS.near} />
-          <AnimatedPath animatedProps={accent} fill={COLORS.accent} />
+          <AnimatedPath animatedProps={far} fill={colors.far} />
+          <AnimatedPath animatedProps={near} fill={colors.near} />
+          <AnimatedPath animatedProps={accent} fill={colors.accent} />
         </>
       )}
     </>
@@ -190,6 +235,7 @@ function Slot({
   phone,
   dumbbells,
   bands,
+  colors,
 }: {
   frame: SharedValue<FigureFrame>;
   index: number;
@@ -198,6 +244,7 @@ function Slot({
   phone: boolean;
   dumbbells: boolean;
   bands: boolean;
+  colors: FigurePalette;
 }) {
   const path = useAnimatedProps(() => {
     const slot = frame.get().slots[index];
@@ -224,28 +271,28 @@ function Slot({
 
   return (
     <>
-      {bands && <AnimatedPath animatedProps={band} fill="none" stroke={COLORS.strap} strokeWidth={7} strokeLinejoin="round" strokeLinecap="round" />}
-      <AnimatedPath animatedProps={path} fill="none" stroke={COLORS.accent} strokeWidth={5} strokeDasharray="2 12" strokeLinecap="round" opacity={0.8} />
-      {phone && <PhoneLayer frame={frame} index={index} over={false} />}
-      {dumbbells && <DumbbellLayer frame={frame} index={index} stage="under" />}
-      <AnimatedPath animatedProps={outline} fill="none" stroke={COLORS.background} strokeWidth={2 * OUTLINE} strokeLinejoin="round" />
-      <AnimatedPath animatedProps={far} fill={COLORS.far} />
-      <AnimatedPath animatedProps={near} fill={COLORS.near} />
-      <AnimatedPath animatedProps={accent} fill={COLORS.accent} />
-      <AnimatedPath animatedProps={fingers} fill="none" stroke={COLORS.background} strokeWidth={FINGER_LINE} strokeLinecap="round" />
-      {dumbbells && <DumbbellLayer frame={frame} index={index} stage="raised" />}
-      {dumbbells && <DumbbellLayer frame={frame} index={index} stage="over" />}
-      {phone && <PhoneLayer frame={frame} index={index} over />}
+      {bands && <AnimatedPath animatedProps={band} fill="none" stroke={colors.strap} strokeWidth={7} strokeLinejoin="round" strokeLinecap="round" />}
+      <AnimatedPath animatedProps={path} fill="none" stroke={colors.accent} strokeWidth={5} strokeDasharray="2 12" strokeLinecap="round" opacity={0.8} />
+      {phone && <PhoneLayer frame={frame} index={index} over={false} colors={colors} />}
+      {dumbbells && <DumbbellLayer frame={frame} index={index} stage="under" colors={colors} />}
+      <AnimatedPath animatedProps={outline} fill="none" stroke={colors.background} strokeWidth={2 * OUTLINE} strokeLinejoin="round" />
+      <AnimatedPath animatedProps={far} fill={colors.far} />
+      <AnimatedPath animatedProps={near} fill={colors.near} />
+      <AnimatedPath animatedProps={accent} fill={colors.accent} />
+      <AnimatedPath animatedProps={fingers} fill="none" stroke={colors.background} strokeWidth={FINGER_LINE} strokeLinecap="round" />
+      {dumbbells && <DumbbellLayer frame={frame} index={index} stage="raised" colors={colors} />}
+      {dumbbells && <DumbbellLayer frame={frame} index={index} stage="over" colors={colors} />}
+      {phone && <PhoneLayer frame={frame} index={index} over colors={colors} />}
     </>
   );
 }
 
 /** Says a test needs a second person, who isn't drawn. */
-function PartnerBadge() {
+function PartnerBadge({ colors }: { colors: FigurePalette }) {
   return (
-    <View style={styles.badge}>
-      <SymbolView name={{ ios: 'person.2.fill', android: 'group' }} size={16} tintColor={COLORS.badge.text} />
-      <Text style={styles.badgeText}>With a partner</Text>
+    <View style={[styles.badge, { backgroundColor: colors.badge.background }]}>
+      <SymbolView name={{ ios: 'person.2.fill', android: 'group' }} size={16} tintColor={colors.badge.text} />
+      <Text style={[styles.badgeText, { color: colors.badge.text }]}>With a partner</Text>
     </View>
   );
 }
@@ -253,8 +300,21 @@ function PartnerBadge() {
 /**
  * A clip drawn from its camera. Plays, pauses and holds still for reduced motion as `useClipTime` says.
  */
-export function ExerciseFigure3D({ clip, playing = true, paused = false }: { clip: Clip3D; playing?: boolean; paused?: boolean }) {
-  const time = useClipTime(clip, playing, paused);
+export function ExerciseFigure3D({
+  clip,
+  playing = true,
+  paused = false,
+  still = false,
+}: {
+  clip: Clip3D;
+  playing?: boolean;
+  paused?: boolean;
+  still?: boolean;
+}) {
+  const scheme = useColorScheme();
+  const studio = useExperimentalUi();
+  const colors = studio ? PALETTES[scheme === 'dark' ? 'dark' : 'light'] : PALETTES.classic;
+  const time = useClipTime(clip, playing, paused, still);
   const stage = useMemo(() => stageClip(clip), [clip]);
   const view = stage.view;
   // One for each part of the body, and each hand or thumb the clip draws on its own.
@@ -270,29 +330,39 @@ export function ExerciseFigure3D({ clip, playing = true, paused = false }: { cli
       accessible
       accessibilityRole="image"
       accessibilityLabel={clip.partner ? 'Animated demonstration, done with a partner' : 'Animated demonstration'}
-      style={styles.scene}>
+      style={[styles.scene, { backgroundColor: colors.background }]}>
       <Svg width="100%" height="100%" viewBox={stage.viewBox}>
         {/* Outlined in its own color, which rounds its corners and gives it an edge when the camera is level with the floor. */}
-        <Path d={stage.mat} fill={COLORS.mat} stroke={COLORS.mat} strokeWidth={10} strokeLinejoin="round" />
+        <Path d={stage.mat} fill={colors.mat} stroke={colors.mat} strokeWidth={10} strokeLinejoin="round" />
         {/* Under a figure the camera follows, lines across the mat slide by as it goes. */}
-        {clip.follow && <AnimatedPath animatedProps={floor} fill="none" stroke={COLORS.scenery.mid} strokeWidth={FLOOR_LINE} strokeLinecap="round" />}
-        <AnimatedPath animatedProps={shadow} fill={COLORS.shadow} opacity={0.14} />
+        {clip.follow && <AnimatedPath animatedProps={floor} fill="none" stroke={colors.scenery.mid} strokeWidth={FLOOR_LINE} strokeLinecap="round" />}
+        <AnimatedPath animatedProps={shadow} fill={colors.shadow} opacity={0.14} />
         {/* Outlined in its own color, which closes the hairline gaps between the sides of a block. */}
         {stage.scenery.map((face, i) => (
-          <Path key={i} d={face.d} fill={COLORS.scenery[face.tone]} stroke={COLORS.scenery[face.tone]} strokeWidth={2} strokeLinejoin="round" />
+          <Path key={i} d={face.d} fill={colors.scenery[face.tone]} stroke={colors.scenery[face.tone]} strokeWidth={2} strokeLinejoin="round" />
         ))}
         {stage.tape.strip !== '' && (
           <>
-            <Path d={stage.tape.strip} fill={COLORS.tape.strip} stroke={COLORS.tape.strip} strokeWidth={1} strokeLinejoin="round" />
-            <Path d={stage.tape.marks} stroke={COLORS.tape.marks} strokeWidth={1.5} />
+            <Path d={stage.tape.strip} fill={colors.tape.strip} stroke={colors.tape.strip} strokeWidth={1} strokeLinejoin="round" />
+            <Path d={stage.tape.marks} stroke={colors.tape.marks} strokeWidth={1.5} />
           </>
         )}
         {slots.map((index) => (
-          <Slot key={index} frame={frame} index={index} trail={stage.trail} trailed={trailedPart(clip.trail)} phone={clip.phone !== undefined} dumbbells={clip.dumbbells !== undefined} bands={clip.miniBand !== undefined || clip.handBand !== undefined} />
+          <Slot
+            key={index}
+            frame={frame}
+            index={index}
+            trail={stage.trail}
+            trailed={trailedPart(clip.trail)}
+            phone={clip.phone !== undefined}
+            dumbbells={clip.dumbbells !== undefined}
+            bands={clip.miniBand !== undefined || clip.handBand !== undefined}
+            colors={colors}
+          />
         ))}
-        {(clip.strap || clip.miniBand || clip.handBand) && <AnimatedPath animatedProps={strap} fill="none" stroke={COLORS.strap} strokeWidth={7} strokeLinejoin="round" strokeLinecap="round" />}
+        {(clip.strap || clip.miniBand || clip.handBand) && <AnimatedPath animatedProps={strap} fill="none" stroke={colors.strap} strokeWidth={7} strokeLinejoin="round" strokeLinecap="round" />}
       </Svg>
-      {clip.partner && <PartnerBadge />}
+      {clip.partner && <PartnerBadge colors={colors} />}
     </View>
   );
 }
@@ -300,7 +370,6 @@ export function ExerciseFigure3D({ clip, playing = true, paused = false }: { cli
 const styles = StyleSheet.create({
   scene: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: COLORS.background,
   },
   badge: {
     position: 'absolute',
@@ -311,12 +380,10 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 4,
     paddingHorizontal: 10,
-    borderRadius: 999,
-    backgroundColor: COLORS.badge.background,
+    borderRadius: 6,
   },
   badgeText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: 600,
-    color: COLORS.badge.text,
   },
 });

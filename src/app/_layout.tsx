@@ -12,8 +12,9 @@ import { ReminderScheduler } from '@/components/reminder-scheduler';
 import { StackHeader } from '@/components/stack-header';
 import { UpdatePrompt } from '@/components/update-prompt';
 import { WelcomeOverlay } from '@/components/welcome-overlay';
-import { Colors, DISPLAY_FONT_FACES } from '@/constants/theme';
+import { DISPLAY_FONT_FACES } from '@/constants/theme';
 import { DATABASE_NAME, migrateDbIfNeeded } from '@/db/schema';
+import { useTheme } from '@/hooks/use-theme';
 import { useAuthState } from '@/lib/auth';
 import { eraseIfPending, isBackupConfigured, useBackupState } from '@/lib/backup';
 import { useGreeting } from '@/lib/greeting';
@@ -60,7 +61,7 @@ export default function RootLayout() {
  */
 function RootNavigator() {
   const scheme = useColorScheme();
-  const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
+  const colors = useTheme();
   const baseTheme = scheme === 'dark' ? DarkTheme : DefaultTheme;
   const { signedIn } = useAuthState();
   const { linked, offline } = useBackupState();

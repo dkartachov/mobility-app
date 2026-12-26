@@ -1,10 +1,9 @@
 /**
- * Colors used in the app, defined for light and dark mode.
- * `tint` is the teal accent used for selected tabs, buttons, progress and highlights.
- * `trained` is a warm amber reserved for days with a session, so they stand apart from the teal UI.
+ * Colors used in the app, defined for light and dark mode in both the classic palette and the
+ * experimental Studio UI palette (Warm Studio light / Nocturnal Calm dark).
  */
 
-import { Platform } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 
 export const Colors = {
   light: {
@@ -39,14 +38,48 @@ export const Colors = {
   },
 } as const;
 
+export const StudioColors = {
+  light: {
+    text: '#191917',
+    textSecondary: '#66625A',
+    background: '#F4F1EA',
+    backgroundElement: '#EBE6DC',
+    backgroundSelected: '#DFD9CC',
+    border: '#D6CFC2',
+    borderSubtle: '#E2DCD0',
+    tint: '#1E4D45',
+    tintSoft: '#DDE7E3',
+    onTint: '#F4F1EA',
+    trained: '#B85D3B',
+    danger: '#B33A2E',
+  },
+  dark: {
+    text: '#EDEAE2',
+    textSecondary: '#9A958B',
+    background: '#141311',
+    // A step lighter than the background, so surfaces separate quietly without neon outlines.
+    backgroundElement: '#1D1B18',
+    backgroundSelected: '#2A2723',
+    border: '#322E29',
+    borderSubtle: '#282520',
+    tint: '#73A396',
+    tintSoft: '#202C28',
+    onTint: '#141311',
+    trained: '#D99B43',
+    danger: '#E06C61',
+  },
+} as const;
+
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
 
 /**
- * Nunito for titles and numbers; body text stays in the system font. Loaded at runtime in the root
- * layout (so it ships by OTA update), with only the 700 and 800 faces, so pair it with those weights.
+ * Nunito for the classic UI; Spectral + IBM Plex Mono for the experimental Studio UI.
+ * Loaded at runtime in the root layout (so they ship by OTA update).
  */
 export const Fonts = {
   display: 'Nunito',
+  studioDisplay: 'Spectral',
+  mono: 'IBMPlexMono',
 } as const;
 
 export const DISPLAY_FONT_FACES = [
@@ -55,6 +88,21 @@ export const DISPLAY_FONT_FACES = [
     fontDefinitions: [
       { path: require('@/assets/fonts/Nunito_700Bold.ttf'), weight: 700 },
       { path: require('@/assets/fonts/Nunito_800ExtraBold.ttf'), weight: 800 },
+    ],
+  },
+  {
+    fontFamily: Fonts.studioDisplay,
+    fontDefinitions: [
+      { path: require('@/assets/fonts/Spectral-Medium.ttf'), weight: 500 },
+      { path: require('@/assets/fonts/Spectral-SemiBold.ttf'), weight: 600 },
+      { path: require('@/assets/fonts/Spectral-Bold.ttf'), weight: 700 },
+    ],
+  },
+  {
+    fontFamily: Fonts.mono,
+    fontDefinitions: [
+      { path: require('@/assets/fonts/IBMPlexMono-Medium.ttf'), weight: 500 },
+      { path: require('@/assets/fonts/IBMPlexMono-SemiBold.ttf'), weight: 600 },
     ],
   },
 ];
@@ -84,9 +132,17 @@ export const Radius = {
   full: 999,
 } as const;
 
+export const StudioRadius = {
+  small: 6,
+  medium: 10,
+  large: 14,
+  xl: 18,
+  full: 999,
+} as const;
+
 /**
- * Card elevation. Light mode lifts cards off the background with a soft shadow; dark mode
- * shadows barely show, so cards there get a hairline border instead.
+ * Card elevation. Classic light mode lifts cards with a soft shadow; Studio mode uses crisp
+ * architectural hairlines in both light and dark mode.
  */
 export const Elevation = {
   light: {
@@ -95,5 +151,16 @@ export const Elevation = {
   dark: {
     borderWidth: 1,
     borderColor: Colors.dark.borderSubtle,
+  },
+} as const;
+
+export const StudioElevation = {
+  light: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: StudioColors.light.border,
+  },
+  dark: {
+    borderWidth: 1,
+    borderColor: StudioColors.dark.borderSubtle,
   },
 } as const;

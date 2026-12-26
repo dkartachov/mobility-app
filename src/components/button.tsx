@@ -1,7 +1,8 @@
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
-import { Radius, Spacing } from '@/constants/theme';
+import { Radius, Spacing, StudioRadius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useExperimentalUi } from '@/lib/ui-style-preference';
 
 import { PressableScale } from './pressable-scale';
 import { ThemedText } from './themed-text';
@@ -16,8 +17,10 @@ type ButtonProps = {
 
 export function Button({ title, onPress, variant = 'primary', disabled, loading }: ButtonProps) {
   const theme = useTheme();
+  const studio = useExperimentalUi();
   const isPrimary = variant === 'primary';
-  const textColor = isPrimary ? 'onTint' : variant === 'destructive' ? 'danger' : 'tint';
+  const isSecondary = variant === 'secondary';
+  const textColor = isPrimary ? 'onTint' : variant === 'destructive' ? 'danger' : studio ? 'text' : 'tint';
 
   return (
     <PressableScale
@@ -27,17 +30,23 @@ export function Button({ title, onPress, variant = 'primary', disabled, loading 
       onPress={onPress}
       style={[
         styles.button,
-        { backgroundColor: isPrimary ? theme.tint : theme.tintSoft },
-        isPrimary && { boxShadow: `0 6px 16px ${theme.tint}40` },
+        studio && styles.studioButton,
+        { backgroundColor: isPrimary ? theme.tint : studio ? theme.backgroundElement : theme.tintSoft },
+        !studio && isPrimary && { boxShadow: `0 6px 16px ${theme.tint}40` },
+        studio && isSecondary && { borderColor: theme.border },
+        studio && isSecondary && styles.outlined,
         variant === 'destructive' && { backgroundColor: theme.backgroundElement, borderColor: theme.danger },
         variant === 'destructive' && styles.outlined,
-        disabled && { backgroundColor: theme.backgroundSelected, boxShadow: 'none' },
+        disabled && { backgroundColor: theme.backgroundSelected, boxShadow: 'none', borderColor: 'transparent' },
       ]}>
       <View style={styles.content}>
         {loading ? (
           <ActivityIndicator color={theme[textColor]} />
         ) : (
-          <ThemedText type="smallBold" themeColor={disabled ? 'textSecondary' : textColor} style={styles.label}>
+          <ThemedText
+            type="smallBold"
+            themeColor={disabled ? 'textSecondary' : textColor}
+            style={[styles.label, studio && styles.studioLabel]}>
             {title}
           </ThemedText>
         )}
@@ -51,6 +60,10 @@ const styles = StyleSheet.create({
     borderRadius: Radius.full,
     paddingVertical: Spacing.three,
     paddingHorizontal: Spacing.four,
+  },
+  studioButton: {
+    borderRadius: StudioRadius.medium,
+    borderCurve: 'continuous',
   },
   outlined: {
     borderWidth: 1,
@@ -67,5 +80,8 @@ const styles = StyleSheet.create({
     // pixels short, which wraps the last word onto a line the button has no room for.
     alignSelf: 'stretch',
     textAlign: 'center',
+  },
+  studioLabel: {
+    fontSize: 15,
   },
 });

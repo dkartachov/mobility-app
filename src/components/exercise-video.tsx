@@ -64,7 +64,7 @@ const styles = StyleSheet.create({
   video: {
     width: '100%',
     aspectRatio: 16 / 9,
-    backgroundColor: '#0B1A19',
+    backgroundColor: '#141311',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,

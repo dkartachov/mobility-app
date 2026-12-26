@@ -1,9 +1,10 @@
 import type { ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Radius, Spacing, type ThemeColor } from '@/constants/theme';
+import { Radius, Spacing, StudioRadius, type ThemeColor } from '@/constants/theme';
 import { explainNoRealChange, formatScoreChange, type ScoreChange } from '@/data/mobility-score';
 import { useTheme } from '@/hooks/use-theme';
+import { useExperimentalUi } from '@/lib/ui-style-preference';
 
 import { showDialog } from './dialog';
 import { Icon } from './icon';
@@ -28,16 +29,23 @@ type PillProps = {
 /** A rounded label, the same everywhere: tags on exercises, score changes, the side being tested. */
 export function Pill({ label, tone = 'neutral', kind = 'tag', size = 'regular', icon }: PillProps) {
   const theme = useTheme();
+  const studio = useExperimentalUi();
   const backgroundColor =
     tone === 'accent' ? theme.tintSoft : tone === 'danger' ? `${theme.danger}1F` : theme.backgroundSelected;
 
   return (
-    <View style={[styles.pill, size === 'small' ? styles.small : kind === 'tag' ? styles.tag : styles.value, { backgroundColor }]}>
+    <View
+      style={[
+        styles.pill,
+        studio && styles.studioPill,
+        size === 'small' ? styles.small : kind === 'tag' ? styles.tag : styles.value,
+        { backgroundColor },
+      ]}>
       {icon && <Icon name={icon} color={TEXT_COLORS[tone]} size={16} />}
       <ThemedText
         type={kind === 'tag' ? 'eyebrow' : 'smallBold'}
         themeColor={TEXT_COLORS[tone]}
-        style={size === 'small' && styles.smallText}>
+        style={size === 'small' && (studio ? styles.studioSmallText : styles.smallText)}>
         {label}
       </ThemedText>
     </View>
@@ -80,6 +88,10 @@ const styles = StyleSheet.create({
     gap: Spacing.one + Spacing.half,
     borderRadius: Radius.full,
   },
+  studioPill: {
+    borderRadius: StudioRadius.small,
+    borderCurve: 'continuous',
+  },
   tag: {
     paddingHorizontal: Spacing.twoAndHalf,
     paddingVertical: Spacing.one + Spacing.half,
@@ -97,5 +109,10 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 16,
     letterSpacing: 0,
+  },
+  studioSmallText: {
+    fontSize: 11,
+    lineHeight: 15,
+    letterSpacing: 0.4,
   },
 });
