@@ -80,29 +80,24 @@ export function StartTile({ title, subtitle, onPress, tag, image, clip, style, c
 
           {lengths.length > 0 && (
             <View style={styles.lengths}>
-              {lengths.map((value, idx) => {
-                const isDefault = idx === Math.floor(lengths.length / 2);
-                return (
-                  <Pressable
-                    key={value}
-                    importantForAccessibility="no"
-                    onPress={() => {
-                      haptic.select();
-                      onStart?.(value);
-                    }}
-                    style={({ pressed }) => [
-                      styles.studioLength,
-                      isDefault
-                        ? { backgroundColor: theme.tint, borderColor: theme.tint }
-                        : { backgroundColor: theme.background, borderColor: theme.border },
-                      pressed && styles.pressed,
-                    ]}>
-                    <ThemedText type="mono" themeColor={isDefault ? 'onTint' : 'text'}>
-                      {value} min
-                    </ThemedText>
-                  </Pressable>
-                );
-              })}
+              {lengths.map((value) => (
+                <Pressable
+                  key={value}
+                  importantForAccessibility="no"
+                  onPress={() => {
+                    haptic.select();
+                    onStart?.(value);
+                  }}
+                  style={({ pressed }) => [
+                    styles.studioLength,
+                    { backgroundColor: theme.background, borderColor: theme.border },
+                    pressed && styles.pressed,
+                  ]}>
+                  <ThemedText type="mono" themeColor="text">
+                    {value} min
+                  </ThemedText>
+                </Pressable>
+              ))}
             </View>
           )}
         </View>
