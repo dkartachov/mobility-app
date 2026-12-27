@@ -276,6 +276,8 @@ function Warmup({ onComplete }: { onComplete: () => void }) {
     <WorkoutPlayer
       {...plan}
       completeLabel="Finish warm-up"
+      finishedTitle="Warm-up complete"
+      finishedMessage="Tap the checkmark to start the tests."
       onComplete={onComplete}
       // Asks to stop the warm-up first, see the screen's prevent-remove.
       onBack={() => router.back()}

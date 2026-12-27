@@ -28,6 +28,7 @@ import { ThemedView } from '@/components/themed-view';
 import { TimeoutOverlay } from '@/components/timeout-overlay';
 import { TimerBar, useCountdownProgress } from '@/components/timer-bar';
 import { Fonts, Radius, Spacing, StudioRadius } from '@/constants/theme';
+import { CHILL_CLIPS_3D } from '@/data/clips-3d';
 import { useElevation, useTheme } from '@/hooks/use-theme';
 import { useWorkoutCues } from '@/hooks/use-workout-cues';
 import { getShortTimeouts } from '@/lib/dev-settings';
@@ -42,6 +43,10 @@ const FINAL_SECONDS = 3;
 /** How long a new exercise takes to fade in. */
 const CHANGE_MS = 300;
 
+function randomChillIndex() {
+  return Math.floor(Math.random() * CHILL_CLIPS_3D.length);
+}
+
 type WorkoutPlayerProps = {
   steps: WorkoutStep[];
   /** Get-ready countdown before each exercise. */
@@ -52,6 +57,10 @@ type WorkoutPlayerProps = {
   setRestBufferMs?: number;
   /** Accessibility label of the button on the last exercise that finishes. */
   completeLabel: string;
+  /** Heading shown once the last timer runs out. */
+  finishedTitle?: string;
+  /** Short prompt under `finishedTitle` telling the user what the checkmark does. */
+  finishedMessage?: string;
   /** Finishing is an achievement worth a flourish, rather than the ding that ends every other hold. */
   celebrate?: boolean;
   /** Called once, when the finish button is pressed. */
@@ -80,6 +89,8 @@ export function WorkoutPlayer({
   sideSwitchBufferMs = bufferMs,
   setRestBufferMs = sideSwitchBufferMs,
   completeLabel,
+  finishedTitle = 'All done',
+  finishedMessage = 'Tap the checkmark to finish.',
   celebrate,
   onComplete,
   onBack,
@@ -98,6 +109,9 @@ export function WorkoutPlayer({
     countdown: 0,
   });
   const [completing, setCompleting] = useState(false);
+  // Picked ahead of time for the first finish, and re-rolled when leaving the finished screen so
+  // returning to it gets a fresh pose without an impure call during render.
+  const [chillIndex, setChillIndex] = useState(randomChillIndex);
   useWorkoutCues(state.cue, {
     celebrate,
     countdown: state.phase === 'buffer' && !state.paused && state.timeoutMs === undefined ? state.countdown : undefined,
@@ -170,29 +184,37 @@ export function WorkoutPlayer({
     onComplete();
   };
 
+  const finishedStatus = exerciseCount === 1 ? '1 exercise done' : `All ${exerciseCount} exercises done`;
+
   return (
     <ThemedView style={styles.screen}>
       {/* In place of the stack header, which this screen hides. */}
       <View style={[styles.topBar, { paddingTop: insets.top }]}>
         <BackButton onPress={onBack} />
-        <View style={styles.topActions}>
-          {/* Rating doesn't pause: it only changes what later workouts pick. */}
-          {canRate && <ExerciseRatingButtons exerciseId={step.exercise.id} />}
-          {onReport && (
-            <ReportButton
-              label="Report a problem with this exercise"
-              onPress={() => {
-                if (!state.paused && !finished) dispatch({ type: 'pause' });
-                onReport(step.exercise);
-              }}
-            />
-          )}
-        </View>
+        {!finished && (
+          <View style={styles.topActions}>
+            {/* Rating doesn't pause: it only changes what later workouts pick. */}
+            {canRate && <ExerciseRatingButtons exerciseId={step.exercise.id} />}
+            {onReport && (
+              <ReportButton
+                label="Report a problem with this exercise"
+                onPress={() => {
+                  if (!state.paused) dispatch({ type: 'pause' });
+                  onReport(step.exercise);
+                }}
+              />
+            )}
+          </View>
+        )}
       </View>
       <View>
         {/* Fades in each new exercise, rather than snapping to it; another side or set is the same exercise, so it stays. */}
-        <Animated.View key={step.exercise.id} entering={FadeIn.duration(CHANGE_MS)}>
-          <ExerciseVideo photo={step.exercise.photo} animation={step.exercise.animation} paused={state.paused || onTimeout} />
+        <Animated.View key={finished ? `finished-${chillIndex}` : step.exercise.id} entering={FadeIn.duration(CHANGE_MS)}>
+          {finished ? (
+            <ExerciseVideo animation={CHILL_CLIPS_3D[chillIndex]} />
+          ) : (
+            <ExerciseVideo photo={step.exercise.photo} animation={step.exercise.animation} paused={state.paused || onTimeout} />
+          )}
         </Animated.View>
         {/* Dims slightly while getting ready, so it's clear the hold hasn't started. */}
         <Animated.View pointerEvents="none" style={[cssStyles.dim, { opacity: gettingReady ? 1 : 0 }]} />
@@ -207,7 +229,19 @@ export function WorkoutPlayer({
           filling={state.phase === 'active'}
           span={segmentSpan}
         />
-        {studio ? (
+        {finished ? (
+          studio ? (
+            <View style={styles.metaRow}>
+              <ThemedText type="mono" themeColor="textSecondary">
+                {finishedStatus}
+              </ThemedText>
+            </View>
+          ) : (
+            <View style={styles.tags}>
+              <Pill label={finishedStatus} />
+            </View>
+          )
+        ) : studio ? (
           <View style={styles.metaRow}>
             <ThemedText type="mono" themeColor="textSecondary">
               {`Exercise ${exerciseNumber} of ${exerciseCount}`}
@@ -250,26 +284,37 @@ export function WorkoutPlayer({
       </View>
 
       {/* Takes up whatever space is left, so long names or instructions scroll instead of moving the timer. */}
-      <Pager hint={SWIPE_FOR_INSTRUCTIONS}>
-        <ScrollView key={state.index} contentContainerStyle={styles.page}>
+      {finished ? (
+        <ScrollView style={styles.finishedBody} contentContainerStyle={styles.page}>
           <Animated.View entering={FadeIn.duration(CHANGE_MS)} style={styles.pageContent}>
             <ThemedText type="title" accessibilityRole="header">
-              {step.exercise.name}
+              {finishedTitle}
             </ThemedText>
-            <View style={styles.stimulus}>
-              <ThemedText type="eyebrow" themeColor="textSecondary">
-                Stimulus
+            <ThemedText themeColor="textSecondary">{finishedMessage}</ThemedText>
+          </Animated.View>
+        </ScrollView>
+      ) : (
+        <Pager hint={SWIPE_FOR_INSTRUCTIONS}>
+          <ScrollView key={state.index} contentContainerStyle={styles.page}>
+            <Animated.View entering={FadeIn.duration(CHANGE_MS)} style={styles.pageContent}>
+              <ThemedText type="title" accessibilityRole="header">
+                {step.exercise.name}
               </ThemedText>
-              <ThemedText>{step.exercise.stimulus}</ThemedText>
-            </View>
-          </Animated.View>
-        </ScrollView>
-        <ScrollView key={state.index} contentContainerStyle={styles.page}>
-          <Animated.View entering={FadeIn.duration(CHANGE_MS)} style={styles.pageContent}>
-            <InstructionList instructions={step.exercise.instructions} />
-          </Animated.View>
-        </ScrollView>
-      </Pager>
+              <View style={styles.stimulus}>
+                <ThemedText type="eyebrow" themeColor="textSecondary">
+                  Stimulus
+                </ThemedText>
+                <ThemedText>{step.exercise.stimulus}</ThemedText>
+              </View>
+            </Animated.View>
+          </ScrollView>
+          <ScrollView key={state.index} contentContainerStyle={styles.page}>
+            <Animated.View entering={FadeIn.duration(CHANGE_MS)} style={styles.pageContent}>
+              <InstructionList instructions={step.exercise.instructions} />
+            </Animated.View>
+          </ScrollView>
+        </Pager>
+      )}
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.three }]}>
         <View style={styles.timer}>
@@ -312,13 +357,21 @@ export function WorkoutPlayer({
           <ControlButton
             label="Previous exercise"
             icon={{ ios: 'chevron.left', android: 'chevron_left' }}
-            disabled={state.index === 0}
-            // Steps through sides and sets one at a time, like the next button.
-            onPress={() => dispatch({ type: 'goTo', index: state.index - 1 })}
+            disabled={!finished && state.index === 0}
+            // The finished screen acts like an extra step after the last exercise, so Previous returns to it.
+            onPress={() => {
+              if (finished) {
+                dispatch({ type: 'goTo', index: state.index });
+                setChillIndex(randomChillIndex());
+              } else {
+                dispatch({ type: 'goTo', index: state.index - 1 });
+              }
+            }}
           />
           <ControlButton
             label="Reset timer"
             icon={{ ios: 'arrow.counterclockwise', android: 'restart_alt' }}
+            disabled={finished}
             onPress={() => dispatch({ type: 'reset' })}
           />
           <ControlButton
@@ -501,6 +554,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.screen,
     paddingTop: Spacing.three,
     gap: Spacing.three,
+  },
+  finishedBody: {
+    flex: 1,
   },
   page: {
     paddingHorizontal: Spacing.screen,

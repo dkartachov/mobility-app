@@ -187,6 +187,8 @@ export default function WorkoutScreen() {
           bufferMs={(fast ? FAST_BUFFER_SECONDS : BUFFER_SECONDS) * 1000}
           setRestBufferMs={(fast ? FAST_BUFFER_SECONDS : setRestSeconds) * 1000}
           completeLabel="Complete workout"
+          finishedTitle="All done"
+          finishedMessage="Tap the checkmark to save your workout."
           celebrate
           canRate
           onComplete={complete}

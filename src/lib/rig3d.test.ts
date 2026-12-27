@@ -91,6 +91,10 @@ import {
   STANDING_FORWARD_FOLD_3D,
   STANDING_PANCAKE_3D,
   THREE_LEGGED_DOWNWARD_FACING_DOG_3D,
+  CHILL_SEATED_3D,
+  CHILL_LYING_3D,
+  CHILL_STANDING_HIPS_3D,
+  CHILL_STRETCH_UP_3D,
 } from '@/data/exercise-animations-3d';
 import { FLEXIBILITY_TESTS } from '@/data/mobility-tests';
 import { INCHWORM_EXERCISE, LEG_SWINGS_EXERCISE, MARCHING_EXERCISE } from '@/data/test-warmup';
@@ -127,9 +131,19 @@ import {
 } from './rig3d';
 import { clipsToJson } from './clip-json';
 
-const clips = [...EXERCISES, ...FLEXIBILITY_TESTS, MARCHING_EXERCISE, LEG_SWINGS_EXERCISE, INCHWORM_EXERCISE].flatMap((e) =>
-  e.animation?.view === '3d' ? [[e.id, e.animation] as const] : []
-);
+const CHILL_CLIPS: readonly (readonly [string, Clip3D])[] = [
+  ['chill-seated', CHILL_SEATED_3D],
+  ['chill-lying', CHILL_LYING_3D],
+  ['chill-standing-hips', CHILL_STANDING_HIPS_3D],
+  ['chill-stretch-up', CHILL_STRETCH_UP_3D],
+];
+
+const clips = [
+  ...[...EXERCISES, ...FLEXIBILITY_TESTS, MARCHING_EXERCISE, LEG_SWINGS_EXERCISE, INCHWORM_EXERCISE].flatMap((e) =>
+    e.animation?.view === '3d' ? [[e.id, e.animation] as const] : []
+  ),
+  ...CHILL_CLIPS,
+];
 
 function durationOf(clip: Clip3D): number {
   return clip.keyframes.slice(1).reduce((total, frame) => total + frame.ms, 0);
@@ -4340,5 +4354,55 @@ describe('3D clips', () => {
     for (let t = 0; t <= durationOf(clip); t += 10) {
       expect(frameAt(clip, view, t).slots.find((slot) => slot.part === 'head')!.d.split('Z').filter((piece) => piece !== '')).toHaveLength(1);
     }
+  });
+
+  it('keeps each post-workout chill clip neutral, unclipped, with one draw order and a steady head', () => {
+    for (const [, clip] of CHILL_CLIPS) {
+      expect(clip.highlight).toBeUndefined();
+      expect(new Set(drawOrders(clip)).size).toBe(1);
+      const view = viewOf(clip.camera);
+      const headSubpaths = new Set<number>();
+      for (let t = 0; t <= durationOf(clip); t += 10) {
+        const head = frameAt(clip, view, t).slots.find((slot) => slot.part === 'head')!;
+        headSubpaths.add(head.d.split('Z').filter((piece) => piece !== '').length);
+      }
+      expect(headSubpaths.size).toBe(1);
+    }
+
+    // Seated chill: hands propped behind on the mat, right knee bent, left leg stretched out.
+    for (const { rightArm, leftArm, rightLeg, leftLeg, spine } of samples(CHILL_SEATED_3D).map(solvePose)) {
+      expect(rightArm[2][1]).toBeLessThan(15);
+      expect(leftArm[2][1]).toBeLessThan(15);
+      expect(rightArm[2][0]).toBeLessThan(spine[0][0] - 50);
+      expect(angleAt(rightLeg[0], rightLeg[1], rightLeg[2])).toBeLessThan(100);
+      expect(angleAt(leftLeg[0], leftLeg[1], leftLeg[2])).toBeGreaterThan(140);
+    }
+
+    // Lying chill: back flat on the mat, hands tucked behind the head, right knee bent.
+    for (const { spine, head, rightArm, leftArm, rightLeg } of samples(CHILL_LYING_3D).map(solvePose)) {
+      expect(spine[spine.length - 1][1]).toBeLessThan(30);
+      expect(distance(rightArm[2], head)).toBeLessThan(35);
+      expect(distance(leftArm[2], head)).toBeLessThan(35);
+      expect(angleAt(rightLeg[0], rightLeg[1], rightLeg[2])).toBeLessThan(100);
+    }
+
+    // Standing hands-on-hips: feet stay planted while pelvis shifts side to side and hands stay on the waist.
+    const hipsSkeletons = samples(CHILL_STANDING_HIPS_3D).map(solvePose);
+    const hipsStart = hipsSkeletons[0];
+    const pelvisZ = hipsSkeletons.map((s) => s.spine[0][2]);
+    expect(Math.max(...pelvisZ) - Math.min(...pelvisZ)).toBeGreaterThan(15);
+    for (const { spine, rightArm, leftArm, rightLeg, leftLeg } of hipsSkeletons) {
+      expect(distance(rightLeg[2], hipsStart.rightLeg[2])).toBeCloseTo(0);
+      expect(distance(leftLeg[2], hipsStart.leftLeg[2])).toBeCloseTo(0);
+      expect(rightArm[2][1] - spine[0][1]).toBeGreaterThan(35);
+      expect(leftArm[2][1] - spine[0][1]).toBeGreaterThan(35);
+    }
+
+    // Post-workout stretch up: starts relaxed with hands below shoulders, reaches both hands well above the head.
+    const stretchStart = solvePose(CHILL_STRETCH_UP_3D.keyframes[0].pose);
+    const stretchPeak = solvePose(CHILL_STRETCH_UP_3D.keyframes[CHILL_STRETCH_UP_3D.stillFrame].pose);
+    expect(stretchStart.rightArm[2][1]).toBeLessThan(stretchStart.rightArm[0][1] - 100);
+    expect(stretchPeak.rightArm[2][1]).toBeGreaterThan(stretchPeak.head[1] + 80);
+    expect(stretchPeak.leftArm[2][1]).toBeGreaterThan(stretchPeak.head[1] + 80);
   });
 });

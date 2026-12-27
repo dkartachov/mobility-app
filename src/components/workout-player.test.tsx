@@ -212,3 +212,70 @@ describe('workout player timer', () => {
     expect((await watchClock(2000)).map(([elapsed]) => elapsed)).toEqual([1000, 2000]);
   });
 });
+
+describe('workout player finished screen', () => {
+  beforeEach(() => jest.useFakeTimers({ now: 1_000_000 }));
+  afterEach(() => jest.useRealTimers());
+
+  async function finishStep(bufferMs: number, durationSeconds: number) {
+    for (let elapsed = 0; elapsed < bufferMs + durationSeconds * 1000; elapsed += 1000) {
+      await act(async () => {
+        jest.advanceTimersByTime(1000);
+      });
+    }
+  }
+
+  it('shows the finished screen with disabled controls, hidden rating/report, and Previous returning to the last exercise', async () => {
+    const onComplete = jest.fn();
+    const onReport = jest.fn();
+    await render(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <WorkoutPlayer
+          steps={[{ exercise: butterfly, durationSeconds: 2 }]}
+          bufferMs={1000}
+          completeLabel="Complete workout"
+          finishedTitle="All done"
+          finishedMessage="Tap the checkmark to save your workout."
+          canRate
+          onComplete={onComplete}
+          onBack={jest.fn()}
+          onReport={onReport}
+        />
+      </SafeAreaProvider>
+    );
+
+    expect(screen.getByText(butterfly.name)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Like this exercise' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Report a problem with this exercise' })).toBeTruthy();
+
+    await finishStep(1000, 2);
+
+    // Finished content replaces the last exercise's title, tags, and top-bar actions.
+    expect(screen.getByText('All done')).toBeTruthy();
+    expect(screen.getByText('Tap the checkmark to save your workout.')).toBeTruthy();
+    expect(screen.getByText('1 exercise done')).toBeTruthy();
+    expect(screen.queryByText(butterfly.name)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Like this exercise' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Dislike this exercise' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Report a problem with this exercise' })).toBeNull();
+
+    // Pause, Reset and Timeout are disabled; Previous and Complete remain active.
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Reset timer' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Timeout' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Previous exercise' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Complete workout' })).toBeEnabled();
+
+    // Previous returns to the last exercise even on a single-exercise session.
+    await fireEvent.press(screen.getByRole('button', { name: 'Previous exercise' }));
+    expect(screen.getByText(butterfly.name)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Like this exercise' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Reset timer' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeEnabled();
+
+    // Finishing again lets the checkmark complete the workout.
+    await finishStep(1000, 2);
+    await fireEvent.press(screen.getByRole('button', { name: 'Complete workout' }));
+    expect(onComplete).toHaveBeenCalledTimes(1);
+  });
+});
