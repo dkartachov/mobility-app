@@ -7048,4 +7048,163 @@ export const THE_BALLERINA_3D: Clip3D = {
   ],
 };
 
+// --- Post-workout chilling clips (shown randomly on the finished screen, with no highlight) ---
+
+/** Seated on the mat, leaning back on both hands with the right knee bent up and the left leg stretched out. */
+const chillSeatedAt = (breath: number, tap: number, look: number): Pose3 => ({
+  pelvis: [0, 22, 0],
+  lean: -26 + breath * 3,
+  spine: { flex: 4 - breath * 2 },
+  neck: { flex: 16 - breath * 2, twist: look },
+  pins: {
+    rightHand: { at: [-78, WRIST_Y, 50], toward: [-0.9, 0, 0.4], pole: [-0.8, 0, 0.5] },
+    leftHand: { at: [-72, WRIST_Y, -70], toward: [-0.7, 0, -0.7], pole: [-0.6, 0, -0.8] },
+    rightFoot: { at: [118, ANKLE_Y, 24], toward: [1, 0, 0.12], pole: [0.3, 1, 0.18] },
+    leftFoot: {
+      at: [192, ANKLE_Y, -28],
+      toward: [mix(0.42, 0.84, tap), mix(0.9, 0.52, tap), -0.1],
+      pole: [0.2, 1, -0.15],
+    },
+  },
+});
+
+const CHILL_SEATED_A = chillSeatedAt(0, 0, -12);
+const CHILL_SEATED_B = chillSeatedAt(1, 1, 2);
+const CHILL_SEATED_C = chillSeatedAt(0.4, 0, 4);
+const CHILL_SEATED_D = chillSeatedAt(0.8, 1, -10);
+
+export const CHILL_SEATED_3D: Clip3D = {
+  view: '3d',
+  camera: { yaw: 58, pitch: 20 },
+  stillFrame: 0,
+  keyframes: [
+    { ms: 0, pose: CHILL_SEATED_A },
+    { ms: 1400, pose: CHILL_SEATED_B },
+    { ms: 1200, pose: CHILL_SEATED_C },
+    { ms: 1400, pose: CHILL_SEATED_D },
+    { ms: 1400, pose: CHILL_SEATED_A },
+  ],
+};
+
+/** Lying on the back with hands tucked behind the head, right knee bent up, and left foot gently tapping. */
+const chillLyingAt = (tap: number, kneeSway: number): Pose3 => ({
+  ...LYING_ON_BACK,
+  neck: { flex: 12 },
+  pins: {
+    rightHand: { at: [-168, 22, 18], toward: [0, 0, -1], pole: [-0.2, 0.25, 1] },
+    leftHand: { at: [-168, 22, -18], toward: [0, 0, 1], pole: [-0.2, 0.25, -1] },
+    rightFoot: { at: [122, ANKLE_Y, 24], toward: [1, 0, 0.12], pole: [0.25, 1, 0.12 + kneeSway * 0.22] },
+    leftFoot: {
+      at: [192, ANKLE_Y, -24],
+      toward: [mix(0.4, 0.85, tap), mix(0.9, 0.5, tap), -0.1],
+      pole: [0.2, 1, -0.12],
+    },
+  },
+});
+
+const CHILL_LYING_A = chillLyingAt(0, 0);
+const CHILL_LYING_B = chillLyingAt(1, 1);
+const CHILL_LYING_C = chillLyingAt(0, 0.5);
+const CHILL_LYING_D = chillLyingAt(1, 0);
+
+export const CHILL_LYING_3D: Clip3D = {
+  view: '3d',
+  camera: { yaw: 34, pitch: 28 },
+  nose: false,
+  stillFrame: 0,
+  keyframes: [
+    { ms: 0, pose: CHILL_LYING_A },
+    { ms: 1300, pose: CHILL_LYING_B },
+    { ms: 1300, pose: CHILL_LYING_C },
+    { ms: 1300, pose: CHILL_LYING_D },
+    { ms: 1300, pose: CHILL_LYING_A },
+  ],
+};
+
+/** Standing tall with hands on the hips, shifting weight gently from side to side and looking around. */
+const chillStandingHipsAt = (shift: number, look: number): Pose3 => {
+  const pelvis: Vec3 = [0, 204, shift];
+  const hand = (side: 1 | -1): Pin => {
+    const base = handOnWaist(pelvis, side, 0);
+    return { ...base, at: [base.at[0], base.at[1], pelvis[2] + side * 30] };
+  };
+  return {
+    pelvis,
+    tilt: -shift * 0.18,
+    spine: { side: shift * 0.3 },
+    neck: { twist: look, flex: 2 },
+    pins: {
+      rightFoot: { at: [0, ANKLE_Y, 28], toward: [1, 0, 0.18], pole: [1, 0, 0.2] },
+      leftFoot: { at: [0, ANKLE_Y, -28], toward: [1, 0, -0.18], pole: [1, 0, -0.2] },
+      rightHand: hand(1),
+      leftHand: hand(-1),
+    },
+  };
+};
+
+const CHILL_HIPS_LEFT = chillStandingHipsAt(-10, -14);
+const CHILL_HIPS_CENTER = chillStandingHipsAt(0, -4);
+const CHILL_HIPS_RIGHT = chillStandingHipsAt(10, 6);
+
+export const CHILL_STANDING_HIPS_3D: Clip3D = {
+  view: '3d',
+  camera: { yaw: 74, pitch: 10 },
+  stillFrame: 1,
+  keyframes: [
+    { ms: 0, pose: CHILL_HIPS_LEFT },
+    { ms: 1400, pose: CHILL_HIPS_CENTER },
+    { ms: 1400, pose: CHILL_HIPS_RIGHT },
+    { ms: 600, pose: CHILL_HIPS_RIGHT },
+    { ms: 1400, pose: CHILL_HIPS_CENTER },
+    { ms: 1400, pose: CHILL_HIPS_LEFT },
+    { ms: 600, pose: CHILL_HIPS_LEFT },
+  ],
+};
+
+/** Standing relaxed, sweeping both arms out and overhead in a satisfying post-workout stretch, swaying gently, then settling. */
+const CHILL_STRETCH_RELAXED: Pose3 = {
+  pelvis: [0, 212, 0],
+  rightArm: { flex: 4, abduct: 8, elbow: 14 },
+  leftArm: { flex: 4, abduct: 8, elbow: 14 },
+  rightLeg: { abduct: 5 },
+  leftLeg: { abduct: 5 },
+};
+
+const chillStretchUpAt = (side: number): Pose3 => ({
+  pelvis: [0, 212, 0],
+  spine: { flex: -8, side },
+  neck: { flex: -4, side: side * 0.5 },
+  // Abduct out to the sides into an overhead V so the arms sweep across the screen rather than foreshortening toward the camera.
+  rightArm: { flex: 10, abduct: 154, elbow: 12, shrug: 10 },
+  leftArm: { flex: 10, abduct: 154, elbow: 12, shrug: 10 },
+  rightLeg: { abduct: 5 },
+  leftLeg: { abduct: 5 },
+});
+
+const CHILL_STRETCH_UP = chillStretchUpAt(0);
+const CHILL_STRETCH_RIGHT = chillStretchUpAt(7);
+const CHILL_STRETCH_LEFT = chillStretchUpAt(-7);
+
+export const CHILL_STRETCH_UP_3D: Clip3D = {
+  view: '3d',
+  camera: { yaw: 74, pitch: 10 },
+  // Keep the head in front of the neck and far arm when the chest arches gently during the overhead stretch.
+  behind: [
+    ['torso', 'head'],
+    ['leftArm', 'head'],
+  ],
+  stillFrame: 2,
+  keyframes: [
+    { ms: 0, pose: CHILL_STRETCH_RELAXED },
+    { ms: 900, pose: CHILL_STRETCH_RELAXED },
+    { ms: 1400, pose: CHILL_STRETCH_UP },
+    { ms: 1000, pose: CHILL_STRETCH_RIGHT },
+    { ms: 1400, pose: CHILL_STRETCH_LEFT },
+    { ms: 1000, pose: CHILL_STRETCH_UP },
+    { ms: 1400, pose: CHILL_STRETCH_RELAXED },
+    { ms: 700, pose: CHILL_STRETCH_RELAXED },
+  ],
+};
+
+
 
