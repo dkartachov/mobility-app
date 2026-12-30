@@ -1428,14 +1428,16 @@ export function getExercise(id: string | undefined) {
 
 /**
  * The exercises wind-down routines pick from, for after a workout or at the end of the day: easy passive stretches and a few
- * gentle mobility drills, none needing equipment. Effortful holds (active pancake, seated straddle
+ * gentle mobility drills, needing at most a band or towel. Effortful holds (active pancake, seated straddle
  * side bend, frog, bottom squat, horse stance…) and anything loaded are left out, to keep it low
  * intensity. The resting pancake stays in.
  */
 export const WIND_DOWN_EXERCISE_IDS = [
   // Passive stretches
   '90-to-90',
+  'back-lying-reverse-pigeon',
   'behind-the-back-chest-opener',
+  'belly-down-reverse-pigeon',
   'butterfly',
   'cross-body-shoulder-stretch',
   'figure-four-stretch',
