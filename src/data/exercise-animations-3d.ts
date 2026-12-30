@@ -1118,6 +1118,73 @@ export const BELLY_DOWN_FOOT_SPLAY_3D: Clip3D = {
   ],
 };
 
+// --- Belly down reverse pigeon: lying face down, one knee bent to 90°, a strap pulls the foot out to the side ---
+
+/** The strap doesn't stretch, so the hand is always this far from the ball of the foot. */
+const BELLY_REVERSE_PIGEON_STRAP_LENGTH = 205;
+/** Straight leg lying flat on the floor when face down (`lean: 90`), top of the foot resting flat. */
+const PRONE_LEG_FLAT: LegPose = { flex: 2.6, abduct: 3, ankle: -88 };
+
+/**
+ * Face down with the head toward +x, left hand resting on the floor near the head, left leg
+ * straight on the floor, and the right knee bent to 90° with the thigh turned this far inward.
+ * The right hand holds both ends of the strap and pulls from the foot toward `pull`, out to the
+ * side.
+ */
+const bellyReversePigeonAt = (degrees: number, pull: Vec3): Pose3 => {
+  const pose: Pose3 = {
+    pelvis: [0, PRONE_PELVIS_Y, 0],
+    lean: 90,
+    neck: { flex: -10 },
+    rightLeg: { flex: PRONE_THIGH_DROP, abduct: 3, knee: 90, rotate: -degrees },
+    leftLeg: PRONE_LEG_FLAT,
+    pins: {
+      leftHand: { at: [172, WRIST_Y, -78], toward: [1, 0, 0.3], pole: [-0.3, 0, -1] },
+    },
+  };
+  const loop = strapPoints(solvePose(pose), REVERSE_PIGEON_STRAP);
+  const [right, left] = [loop[1], loop[loop.length - 2]];
+  const ball: Vec3 = [(right[0] + left[0]) / 2, (right[1] + left[1]) / 2, (right[2] + left[2]) / 2];
+  const gap = Math.hypot(pull[0] - ball[0], pull[1] - ball[1], pull[2] - ball[2]);
+  const toHand: Vec3 = [(pull[0] - ball[0]) / gap, (pull[1] - ball[1]) / gap, (pull[2] - ball[2]) / gap];
+  const reach = BELLY_REVERSE_PIGEON_STRAP_LENGTH + SKELETON.hand / 2;
+  return {
+    ...pose,
+    pins: {
+      ...pose.pins,
+      rightHand: {
+        at: [ball[0] + toHand[0] * reach, ball[1] + toHand[1] * reach, ball[2] + toHand[2] * reach],
+        toward: [-toHand[0], -toHand[1], -toHand[2]],
+        pole: [0.3, 0.25, 1],
+      },
+    },
+  };
+};
+/** This far into the turn, from 0, the shin pointing straight up, to 1. The hand draws out and up toward the shoulder as the foot comes around. */
+const bellyReversePigeon = (t: number): Pose3 => bellyReversePigeonAt(REVERSE_PIGEON_TURN * t, [50 + 25 * t, 32 - 4 * t, 120 + 35 * t]);
+const BELLY_REVERSE_PIGEON_UP = bellyReversePigeon(0);
+const BELLY_REVERSE_PIGEON_OUT = bellyReversePigeon(1);
+const BELLY_REVERSE_PIGEON_STEPS = 8;
+
+export const BELLY_DOWN_REVERSE_PIGEON_3D: Clip3D = {
+  view: '3d',
+  // From in front of the head and above, a little to the right (same yaw as belly down foot
+  // splay, slightly lower pitch): at the start the raised right shin stands clearly above the flat
+  // left leg without overlapping it, and the shin sweeps out across the screen on the strap.
+  camera: { yaw: 75, pitch: 35 },
+  highlight: ['rightLeg'],
+  trail: 'rightFoot',
+  strap: REVERSE_PIGEON_STRAP,
+  stillFrame: 1 + BELLY_REVERSE_PIGEON_STEPS,
+  keyframes: [
+    { ms: 0, pose: BELLY_REVERSE_PIGEON_UP },
+    { ms: 500, pose: BELLY_REVERSE_PIGEON_UP },
+    ...alongArc(2000, BELLY_REVERSE_PIGEON_STEPS, bellyReversePigeon),
+    { ms: 3500, pose: BELLY_REVERSE_PIGEON_OUT },
+    ...alongArc(2000, BELLY_REVERSE_PIGEON_STEPS, (t) => bellyReversePigeon(1 - t)),
+  ],
+};
+
 // --- Squats: what the squat clips share ---
 
 const radians = (degrees: number) => (degrees * Math.PI) / 180;

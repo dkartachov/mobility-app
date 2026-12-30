@@ -9,6 +9,7 @@ import {
   BACK_LYING_REVERSE_PIGEON_3D,
   BEHIND_THE_BACK_CHEST_OPENER_3D,
   BELLY_DOWN_FOOT_SPLAY_3D,
+  BELLY_DOWN_REVERSE_PIGEON_3D,
   BLACKBURN_3D,
   BOTTOM_SQUAT_3D,
   BOTTOM_SQUAT_ROTATION_3D,
@@ -567,6 +568,7 @@ describe('3D clips', () => {
       'behind-the-back-chest-opener',
       'back-lying-reverse-pigeon',
       'belly-down-foot-splay',
+      'belly-down-reverse-pigeon',
       'bottom-squat',
       'bottom-squat-rotation',
       'squat-to-stand',
@@ -1013,6 +1015,54 @@ describe('3D clips', () => {
     expect(apart(start)).toBeCloseTo(start.rightLeg[1][2] - start.leftLeg[1][2]);
     expect(apart(fallen)).toBeGreaterThan(apart(start) + 2 * SKELETON.shin * Math.sin((40 * Math.PI) / 180));
     expect(fallen.rightLeg[2][1]).toBeLessThan(start.rightLeg[2][1] - 20);
+  });
+
+  it('swings one foot out on a strap while lying face down with the knee at 90° in belly down reverse pigeon', () => {
+    const clip = BELLY_DOWN_REVERSE_PIGEON_3D;
+    const skeletons = samples(clip).map(solvePose);
+    const start = skeletons[0];
+    for (const { rightLeg, leftLeg, spine } of skeletons) {
+      // Lying flat on the stomach.
+      for (const point of spine) expect(point[1]).toBeCloseTo(spine[0][1]);
+      // Right knee stays planted on the floor, bent to 90°.
+      expect(distance(rightLeg[1], start.rightLeg[1])).toBeCloseTo(0);
+      expect(rightLeg[1][1]).toBeLessThan(14);
+      expect(angleAt(rightLeg[0], rightLeg[1], rightLeg[2])).toBeCloseTo(90);
+      // Left leg stays straight and flat on the floor.
+      expect(angleAt(leftLeg[0], leftLeg[1], leftLeg[2])).toBeCloseTo(180);
+      expect(leftLeg[2][1]).toBeLessThan(14);
+    }
+    // How far the right shin has swung out to the figure's right from straight up.
+    const out = ({ rightLeg }: Skeleton) =>
+      (Math.atan2(rightLeg[2][2] - rightLeg[1][2], rightLeg[2][1] - rightLeg[1][1]) * 180) / Math.PI;
+    expect(out(start)).toBeCloseTo(0, 0);
+    expect(Math.max(...skeletons.map(out))).toBeCloseTo(42, 0);
+    // Both ends of the strap are in the right hand, keeping its length and staying clear of the foot.
+    for (const skeleton of skeletons) {
+      const loop = strapPoints(skeleton, clip.strap!);
+      const [rightEnd, leftEnd] = [loop[0], loop[loop.length - 1]];
+      const around = loop.slice(1, -1);
+      expect(distance(rightEnd, leftEnd)).toBeCloseTo(0);
+      expect(distance(rightEnd, midpoint(skeleton.rightArm[2], skeleton.rightArm[3]))).toBeCloseTo(0);
+      const middle = midpoint(around[0], around[around.length - 1]);
+      expect(Math.abs(distance(rightEnd, middle) - 205)).toBeLessThan(3);
+      const footLine = unitBetween(skeleton.rightLeg[2], skeleton.rightLeg[3]);
+      for (const point of around) {
+        expect(distance(rightEnd, point)).toBeGreaterThanOrEqual(distance(rightEnd, around[0]) - 0.5);
+        const off: Vec3 = [point[0] - middle[0], point[1] - middle[1], point[2] - middle[2]];
+        expect(off[0] * footLine[0] + off[1] * footLine[1] + off[2] * footLine[2]).toBeCloseTo(0);
+        expect(Math.hypot(...off)).toBeGreaterThan(16);
+      }
+      // The hand is further out to the side than the foot it pulls.
+      expect(rightEnd[2]).toBeGreaterThan(skeleton.rightLeg[2][2]);
+    }
+    // Draw order stays stable across the entire clip with no swaps.
+    const stage = stageClip(clip);
+    const totalMs = clip.keyframes.reduce((sum, k) => sum + k.ms, 0);
+    const expectedOrder = frameAt(clip, stage.view, 0).slots.map((s) => s.part);
+    for (let t = 0; t <= totalMs; t += 50) {
+      expect(frameAt(clip, stage.view, t).slots.map((s) => s.part)).toEqual(expectedOrder);
+    }
   });
 
   it('sweeps both arms, held off the floor, from the hands on the lower back to straight overhead in blackburn', () => {

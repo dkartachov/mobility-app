@@ -70,6 +70,7 @@ export const STUDIO_EXERCISE_PHOTOS: Record<string, { light: ImageSource; dark: 
   'belly-down-foot-splay': { light: require('@/assets/images/exercises-studio/belly-down-foot-splay.png'), dark: require('@/assets/images/exercises-dark/belly-down-foot-splay.png') },
   'lying-windshield-wiper-hold': { light: require('@/assets/images/exercises-studio/lying-windshield-wiper-hold.png'), dark: require('@/assets/images/exercises-dark/lying-windshield-wiper-hold.png') },
   'back-lying-reverse-pigeon': { light: require('@/assets/images/exercises-studio/back-lying-reverse-pigeon.png'), dark: require('@/assets/images/exercises-dark/back-lying-reverse-pigeon.png') },
+  'belly-down-reverse-pigeon': { light: require('@/assets/images/exercises-studio/belly-down-reverse-pigeon.png'), dark: require('@/assets/images/exercises-dark/belly-down-reverse-pigeon.png') },
   'side-lying-external-rotation': { light: require('@/assets/images/exercises-studio/side-lying-external-rotation.png'), dark: require('@/assets/images/exercises-dark/side-lying-external-rotation.png') },
   'cuban-rotation': { light: require('@/assets/images/exercises-studio/cuban-rotation.png'), dark: require('@/assets/images/exercises-dark/cuban-rotation.png') },
   'seated-hip-internal-rotation': { light: require('@/assets/images/exercises-studio/seated-hip-internal-rotation.png'), dark: require('@/assets/images/exercises-dark/seated-hip-internal-rotation.png') },
