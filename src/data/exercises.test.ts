@@ -93,8 +93,10 @@ describe('WIND_DOWN_EXERCISE_IDS', () => {
     expect(passive.length / windDown.length).toBeGreaterThanOrEqual(0.75);
   });
 
-  it('needs no equipment', () => {
-    for (const exercise of windDown) expect(exercise.equipment ?? []).toEqual([]);
+  it('needs at most a band or towel', () => {
+    for (const exercise of windDown) {
+      for (const item of exercise.equipment ?? []) expect(item).toBe('band');
+    }
   });
 
   it('has the resting pancake but not the active one or the seated straddle side bend', () => {

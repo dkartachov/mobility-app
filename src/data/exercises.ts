@@ -14,6 +14,7 @@ const {
   BEHIND_THE_BACK_CHEST_OPENER_3D,
   BLACKBURN_3D,
   BELLY_DOWN_FOOT_SPLAY_3D,
+  BELLY_DOWN_REVERSE_PIGEON_3D,
   BOTTOM_SQUAT_3D,
   BOTTOM_SQUAT_ROTATION_3D,
   BUTTERFLY_3D,
@@ -1277,6 +1278,23 @@ const ALL_EXERCISES: Exercise[] = [
     twoSided: true,
   },
   {
+    id: 'belly-down-reverse-pigeon',
+    name: 'Belly down reverse pigeon',
+    stimulus: 'Hip internal rotation and outer hip',
+    areas: ['hips'],
+    trains: ['hip-internal-rotation'],
+    position: 'seated',
+    equipment: ['band'],
+    instructions: [
+      'Lie face down with your legs straight, bend one knee to 90° so the foot points up, and loop a band around that foot',
+      'Keeping the knee bent at 90° and your hips down, use the band to pull the foot out to the side',
+      'Let the thigh rotate inward and hold, then switch sides',
+    ],
+    photo: require('@/assets/images/exercises/belly-down-reverse-pigeon.png'),
+    animation: BELLY_DOWN_REVERSE_PIGEON_3D,
+    twoSided: true,
+  },
+  {
     id: 'side-lying-external-rotation',
     name: 'Side-lying external rotation',
     stimulus: 'Rotator cuff and back of the shoulder',
@@ -1410,14 +1428,16 @@ export function getExercise(id: string | undefined) {
 
 /**
  * The exercises wind-down routines pick from, for after a workout or at the end of the day: easy passive stretches and a few
- * gentle mobility drills, none needing equipment. Effortful holds (active pancake, seated straddle
+ * gentle mobility drills, needing at most a band or towel. Effortful holds (active pancake, seated straddle
  * side bend, frog, bottom squat, horse stance…) and anything loaded are left out, to keep it low
  * intensity. The resting pancake stays in.
  */
 export const WIND_DOWN_EXERCISE_IDS = [
   // Passive stretches
   '90-to-90',
+  'back-lying-reverse-pigeon',
   'behind-the-back-chest-opener',
+  'belly-down-reverse-pigeon',
   'butterfly',
   'cross-body-shoulder-stretch',
   'figure-four-stretch',
