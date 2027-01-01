@@ -65,6 +65,7 @@ const {
   REVERSE_CLAMSHELLS_3D,
   REVERSE_SCORPION_3D,
   REVERSE_TABLETOP_3D,
+  SEATED_HIP_FLEXOR_RAISES_3D,
   SEATED_HIP_INTERNAL_ROTATION_3D,
   SEATED_PIKE_STRETCH_3D,
   SEATED_SHOULDER_EXTENSION_3D,
@@ -1414,6 +1415,24 @@ const ALL_EXERCISES: Exercise[] = [
     animation: THE_BALLERINA_3D,
     twoSided: true,
     active: true,
+  },
+  {
+    id: 'seated-hip-flexor-raises',
+    name: 'Seated hip flexor raises',
+    stimulus: 'Hip flexors, quads and core',
+    areas: ['hips'],
+    trains: ['knee-to-chest'],
+    position: 'seated',
+    instructions: [
+      'Sit tall with your legs straight, toes pointed, and both legs angled together to one side of a yoga block (or an imaginary hurdle) placed around mid-shin',
+      'Plant your hands on the floor beside your hips and keep your torso upright without leaning back',
+      'Lift the inner leg straight up, swivel it over the block and lower it to the other side, then bring the second leg over to meet it',
+      'Pause briefly, then lead back the other way and keep alternating',
+    ],
+    photo: require('@/assets/images/exercises/seated-hip-flexor-raises.png'),
+    animation: SEATED_HIP_FLEXOR_RAISES_3D,
+    active: true,
+    oneMinuteOnly: true,
   },
 ];
 
