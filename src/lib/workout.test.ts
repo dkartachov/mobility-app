@@ -319,6 +319,17 @@ describe('exerciseSteps with sets off', () => {
     ]);
   });
 
+  it('does active straight leg raise as 1 minute alternating with sets off, and in sets with sets on', () => {
+    const exercise = byId('active-straight-leg-raise');
+    const durations = new Set(Array.from({ length: 200 }, () => exerciseSteps(exercise, 22 * 60).map((step) => step.durationSeconds).join()));
+    expect(durations).toEqual(new Set(['60']));
+    expect(exerciseSteps(exercise, 22 * 60)).toEqual([{ exercise, durationSeconds: 60 }]);
+    expect(exerciseSteps(exercise, 22 * 60, SETS_OPTIONS)).toEqual([
+      { exercise, durationSeconds: 60, set: 1, sets: 2 },
+      { exercise, durationSeconds: 60, set: 2, sets: 2 },
+    ]);
+  });
+
   it("doesn't hold for 2 minutes with only 1 left", () => {
     for (let i = 0; i < 100; i++) expect(exerciseSteps(byId('pancake'), 60)[0].durationSeconds).toBe(60);
   });

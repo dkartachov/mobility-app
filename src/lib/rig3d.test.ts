@@ -885,26 +885,43 @@ describe('3D clips', () => {
     expect(Math.abs(lengths[0][1] - lengths[1][1])).toBeLessThan(3);
   });
 
-  it('lifts a straight leg by itself in active straight leg raise, the rest of the body still on the floor', () => {
+  it('lifts each straight leg in turn by itself in active straight leg raise, the rest of the body still on the floor', () => {
     const skeletons = samples(ACTIVE_STRAIGHT_LEG_RAISE_3D).map(solvePose);
     const start = skeletons[0];
     for (const { rightLeg, leftLeg, rightArm, leftArm, spine } of skeletons) {
-      for (const leg of [rightLeg, leftLeg]) expect(angleAt(leg[0], leg[1], leg[2])).toBeCloseTo(180);
-      expect(leftLeg[2][1]).toBeLessThan(14);
-      // Straight up, not out to the side.
-      expect(rightLeg[2][2]).toBeCloseTo(rightLeg[0][2]);
+      for (const leg of [rightLeg, leftLeg]) {
+        expect(angleAt(leg[0], leg[1], leg[2])).toBeCloseTo(180);
+        // Straight up, not out to the side.
+        expect(leg[2][2]).toBeCloseTo(leg[0][2]);
+      }
+      // At least one leg stays flat on the floor while the other lifts.
+      expect(Math.min(rightLeg[2][1], leftLeg[2][1])).toBeLessThan(14);
       // No help from the hands: they stay on the floor by the sides, and the back stays flat.
       expect(distance(rightArm[2], start.rightArm[2])).toBeCloseTo(0);
       expect(distance(leftArm[2], start.leftArm[2])).toBeCloseTo(0);
       for (const point of spine) expect(point[1]).toBeCloseTo(spine[0][1]);
     }
-    const raised = ({ rightLeg }: Skeleton) => (Math.atan2(rightLeg[2][1] - rightLeg[0][1], rightLeg[2][0] - rightLeg[0][0]) * 180) / Math.PI;
-    expect(raised(start)).toBeLessThan(0);
-    expect(Math.max(...skeletons.map(raised))).toBeCloseTo(65 - 2.6);
+    const raised = (leg: Skeleton['rightLeg']) =>
+      (Math.atan2(leg[2][1] - leg[0][1], leg[2][0] - leg[0][0]) * 180) / Math.PI;
+    expect(raised(start.rightLeg)).toBeLessThan(0);
+    expect(raised(start.leftLeg)).toBeLessThan(0);
+    expect(Math.max(...skeletons.map((s) => raised(s.rightLeg)))).toBeCloseTo(65 - 2.6);
+    expect(Math.max(...skeletons.map((s) => raised(s.leftLeg)))).toBeCloseTo(65 - 2.6);
     expect(ACTIVE_STRAIGHT_LEG_RAISE_3D.strap).toBeUndefined();
-    // It comes down slower than it goes up.
-    const [, , up, , down] = ACTIVE_STRAIGHT_LEG_RAISE_3D.keyframes;
-    expect(down.ms).toBeGreaterThan(up.ms);
+    expect(ACTIVE_STRAIGHT_LEG_RAISE_3D.trail).toBeUndefined();
+    expect(ACTIVE_STRAIGHT_LEG_RAISE_3D.highlight).toEqual(['rightLeg', 'leftLeg']);
+    // Each leg comes down slower than it goes up.
+    const [, , upRight, , downRight, , upLeft, , downLeft] = ACTIVE_STRAIGHT_LEG_RAISE_3D.keyframes;
+    expect(downRight.ms).toBeGreaterThan(upRight.ms);
+    expect(downLeft.ms).toBeGreaterThan(upLeft.ms);
+    // Draw order holds across the whole alternating loop.
+    const { view } = stageClip(ACTIVE_STRAIGHT_LEG_RAISE_3D);
+    const total = ACTIVE_STRAIGHT_LEG_RAISE_3D.keyframes.reduce((sum, keyframe) => sum + keyframe.ms, 0);
+    const orders = new Set<string>();
+    for (let t = 0; t <= total; t += 100) {
+      orders.add(frameAt(ACTIVE_STRAIGHT_LEG_RAISE_3D, view, t).slots.map((slot) => slot.part).join(','));
+    }
+    expect(orders.size).toBe(1);
   });
 
   it('drives the front knee over the toes with the heel down and the back knee on the floor in ankle mobilization', () => {
