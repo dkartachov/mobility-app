@@ -18,7 +18,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { useColorScheme } from '@/lib/theme-preference';
 import { useExperimentalUi } from '@/lib/ui-style-preference';
-import { figureSlotCount, frameAt, stageClip, trailedPart, type Clip3D, type FigureFrame, type Part } from '@/lib/rig3d';
+import { figureSlotCount, frameAt, stageClip, trailedPart, type Clip3D, type FigureFrame, type Part, type SceneryFace } from '@/lib/rig3d';
 
 /** The time at which a clip arrives at its nth keyframe. Its whole length, for the last one. */
 function keyframeTime(clip: Clip3D, index: number): number {
@@ -71,6 +71,7 @@ const PALETTES = {
     strap: '#D9443B',
     /** The sides of a piece of scenery: its top, then the side turned more toward the camera, then the other. */
     scenery: { light: '#C9DDD9', mid: '#B4CFCA', dark: '#A3C2BC' },
+    blueBlock: { light: '#5E9CE0', mid: '#3F7EC4', dark: '#2D62A0' },
     /** The screen is lit like an old LCD, with the reading in dark segments on it. */
     phone: { body: '#22302E', screen: '#8FB5AE', reading: '#13211F', band: '#3E4D4B' },
     tape: { strip: '#E9C46A', marks: '#5B4A1E' },
@@ -86,6 +87,7 @@ const PALETTES = {
     accent: '#C4653F',
     strap: '#B33A2E',
     scenery: { light: '#D8D0C0', mid: '#C8BFAE', dark: '#B7AD9A' },
+    blueBlock: { light: '#6298D4', mid: '#457BB8', dark: '#316096' },
     phone: { body: '#262522', screen: '#9AA89F', reading: '#191917', band: '#494640' },
     tape: { strip: '#D9B662', marks: '#5B4A1E' },
     dumbbell: { handle: '#494640', weight: '#262522' },
@@ -100,6 +102,7 @@ const PALETTES = {
     accent: '#D99B43',
     strap: '#E06C61',
     scenery: { light: '#35312B', mid: '#2C2823', dark: '#23201C' },
+    blueBlock: { light: '#6BA7E5', mid: '#4B85C4', dark: '#34649A' },
     phone: { body: '#3B3731', screen: '#7D8E86', reading: '#141311', band: '#57524A' },
     tape: { strip: '#C9A452', marks: '#3D3114' },
     dumbbell: { handle: '#57524A', weight: '#3B3731' },
@@ -319,6 +322,8 @@ export function ExerciseFigure3D({
   const view = stage.view;
   // One for each part of the body, and each hand or thumb the clip draws on its own.
   const slots = useMemo(() => Array.from({ length: figureSlotCount(clip) }, (_, index) => index), [clip]);
+  const staticScenery = useMemo(() => stage.scenery.filter((face) => !face.depthSort), [stage.scenery]);
+  const depthScenery = useMemo(() => stage.scenery.filter((face) => face.depthSort), [stage.scenery]);
 
   const frame = useDerivedValue(() => frameAt(clip, view, time.get()));
   const shadow = useAnimatedProps(() => ({ d: frame.get().shadow }));
@@ -338,8 +343,12 @@ export function ExerciseFigure3D({
         {clip.follow && <AnimatedPath animatedProps={floor} fill="none" stroke={colors.scenery.mid} strokeWidth={FLOOR_LINE} strokeLinecap="round" />}
         <AnimatedPath animatedProps={shadow} fill={colors.shadow} opacity={0.14} />
         {/* Outlined in its own color, which closes the hairline gaps between the sides of a block. */}
-        {stage.scenery.map((face, i) => (
-          <Path key={i} d={face.d} fill={colors.scenery[face.tone]} stroke={colors.scenery[face.tone]} strokeWidth={2} strokeLinejoin="round" />
+        {staticScenery.map((face, i) => {
+          const fill = (face.color === 'blue' ? colors.blueBlock : colors.scenery)[face.tone];
+          return <Path key={i} d={face.d} fill={fill} stroke={fill} strokeWidth={2} strokeLinejoin="round" />;
+        })}
+        {depthScenery.map((face, i) => (
+          <DepthSceneryFace key={`under-${i}`} frame={frame} after={-1} face={face} colors={colors} />
         ))}
         {stage.tape.strip !== '' && (
           <>
@@ -348,7 +357,7 @@ export function ExerciseFigure3D({
           </>
         )}
         {slots.map((index) => (
-          <Slot
+          <SlotWithScenery
             key={index}
             frame={frame}
             index={index}
@@ -357,6 +366,7 @@ export function ExerciseFigure3D({
             phone={clip.phone !== undefined}
             dumbbells={clip.dumbbells !== undefined}
             bands={clip.miniBand !== undefined || clip.handBand !== undefined}
+            depthScenery={depthScenery}
             colors={colors}
           />
         ))}
@@ -364,6 +374,36 @@ export function ExerciseFigure3D({
       </Svg>
       {clip.partner && <PartnerBadge colors={colors} />}
     </View>
+  );
+}
+
+function DepthSceneryFace({
+  frame,
+  after,
+  face,
+  colors,
+}: {
+  frame: SharedValue<FigureFrame>;
+  after: number;
+  face: SceneryFace;
+  colors: FigurePalette;
+}) {
+  const props = useAnimatedProps(() => ({ d: frame.get().sceneryAfter === after ? face.d : '' }));
+  const fill = (face.color === 'blue' ? colors.blueBlock : colors.scenery)[face.tone];
+  return <AnimatedPath animatedProps={props} fill={fill} stroke={fill} strokeWidth={2} strokeLinejoin="round" />;
+}
+
+function SlotWithScenery({
+  depthScenery,
+  ...props
+}: Parameters<typeof Slot>[0] & { depthScenery: SceneryFace[] }) {
+  return (
+    <>
+      <Slot {...props} />
+      {depthScenery.map((face, i) => (
+        <DepthSceneryFace key={i} frame={props.frame} after={props.index} face={face} colors={props.colors} />
+      ))}
+    </>
   );
 }
 

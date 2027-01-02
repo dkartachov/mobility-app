@@ -7119,6 +7119,79 @@ export const THE_BALLERINA_3D: Clip3D = {
   ],
 };
 
+// --- Seated hip flexor raises: sitting tall with straight legs pivoted to one side, lifting one leg at a time over a yoga block to the other side and back ---
+
+/** Angle each leg pivots to the right (+21°) or left (-21°) of the centerline, keeping both legs parallel and side by side. */
+const HIP_FLEXOR_SWEEP = 21;
+/** Peak lift angle above floor contact as a straight leg arcs over the yoga block. */
+const HIP_FLEXOR_LIFT = 30;
+/** Pointed toes: keeps the foot cleanly aligned with the straight leg and clear of the floor when resting. */
+const HIP_FLEXOR_ANKLE = -65;
+/** Medium-height blue yoga block centered around mid-shin between the two resting leg positions. */
+const HIP_FLEXOR_BLOCK: Block = { from: [142, 0, -12], to: [166, 38, 12], color: 'blue', depthSort: true };
+const HIP_FLEXOR_STEPS = 8;
+
+const hipFlexorLeg = (side: 1 | -1, sweep: number, lift: number): LegPose => {
+  const abduct = side * sweep;
+  const drop =
+    (Math.asin((SIT_PELVIS_Y - ANKLE_Y) / ((SKELETON.thigh + SKELETON.shin) * Math.cos(radians(abduct)))) * 180) /
+    Math.PI;
+  return { flex: 90 - drop + lift, abduct, ankle: HIP_FLEXOR_ANKLE };
+};
+
+const hipFlexorAt = (rightSweep: number, rightLift: number, leftSweep: number, leftLift: number): Pose3 => ({
+  pelvis: [0, SIT_PELVIS_Y, 0],
+  rightLeg: hipFlexorLeg(1, rightSweep, rightLift),
+  leftLeg: hipFlexorLeg(-1, leftSweep, leftLift),
+  pins: {
+    rightHand: { at: [10, WRIST_Y, 56], toward: [1, 0, 0], pole: [-1, 0, 0.35] },
+    leftHand: { at: [10, WRIST_Y, -56], toward: [1, 0, 0], pole: [-1, 0, -0.35] },
+  },
+});
+
+const HIP_FLEXOR_RIGHT = hipFlexorAt(HIP_FLEXOR_SWEEP, 0, HIP_FLEXOR_SWEEP, 0);
+const HIP_FLEXOR_SPLIT = hipFlexorAt(HIP_FLEXOR_SWEEP, 0, -HIP_FLEXOR_SWEEP, 0);
+const HIP_FLEXOR_LEFT = hipFlexorAt(-HIP_FLEXOR_SWEEP, 0, -HIP_FLEXOR_SWEEP, 0);
+const hipFlexorLift = (t: number) => HIP_FLEXOR_LIFT * Math.pow(Math.sin(Math.PI * t), 0.75);
+
+export const SEATED_HIP_FLEXOR_RAISES_3D: Clip3D = {
+  view: '3d',
+  // Side-three-quarter elevated view: keeps projected leg length consistent across both sides
+  // while clearly showing the upright torso, straight lift over the blue block, and side-to-side swivel.
+  camera: { yaw: 28, pitch: 28 },
+  scenery: [HIP_FLEXOR_BLOCK],
+  highlight: ['rightLeg', 'leftLeg'],
+  // The near right thigh comes off the front of the hips toward the camera, while the far left
+  // leg tucks behind the hip socket, near arm, and near leg across the whole cycle.
+  over: ['rightLeg'],
+  behind: [
+    ['leftLeg', 'torso'],
+    ['leftLeg', 'rightArm'],
+    ['leftLeg', 'rightLeg'],
+  ],
+  // Mid-lift apex of the left leg crossing over the yoga block.
+  stillFrame: 1 + HIP_FLEXOR_STEPS / 2,
+  keyframes: [
+    { ms: 0, pose: HIP_FLEXOR_RIGHT },
+    { ms: 500, pose: HIP_FLEXOR_RIGHT },
+    ...alongArc(1100, HIP_FLEXOR_STEPS, (t) =>
+      hipFlexorAt(HIP_FLEXOR_SWEEP, 0, mix(HIP_FLEXOR_SWEEP, -HIP_FLEXOR_SWEEP, t), hipFlexorLift(t))
+    ),
+    { ms: 250, pose: HIP_FLEXOR_SPLIT },
+    ...alongArc(1100, HIP_FLEXOR_STEPS, (t) =>
+      hipFlexorAt(mix(HIP_FLEXOR_SWEEP, -HIP_FLEXOR_SWEEP, t), hipFlexorLift(t), -HIP_FLEXOR_SWEEP, 0)
+    ),
+    { ms: 550, pose: HIP_FLEXOR_LEFT },
+    ...alongArc(1100, HIP_FLEXOR_STEPS, (t) =>
+      hipFlexorAt(mix(-HIP_FLEXOR_SWEEP, HIP_FLEXOR_SWEEP, t), hipFlexorLift(t), -HIP_FLEXOR_SWEEP, 0)
+    ),
+    { ms: 250, pose: HIP_FLEXOR_SPLIT },
+    ...alongArc(1100, HIP_FLEXOR_STEPS, (t) =>
+      hipFlexorAt(HIP_FLEXOR_SWEEP, 0, mix(-HIP_FLEXOR_SWEEP, HIP_FLEXOR_SWEEP, t), hipFlexorLift(t))
+    ),
+  ],
+};
+
 // --- Post-workout chilling clips (shown randomly on the finished screen, with no highlight) ---
 
 /** Seated on the mat, leaning back on both hands with the right knee bent up and the left leg stretched out. */

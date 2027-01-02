@@ -78,4 +78,5 @@ export const STUDIO_EXERCISE_PHOTOS: Record<string, { light: ImageSource; dark: 
   'reverse-clamshells': { light: require('@/assets/images/exercises-studio/reverse-clamshells.png'), dark: require('@/assets/images/exercises-dark/reverse-clamshells.png') },
   'windshield-wipers-with-knee-lift': { light: require('@/assets/images/exercises-studio/windshield-wipers-with-knee-lift.png'), dark: require('@/assets/images/exercises-dark/windshield-wipers-with-knee-lift.png') },
   'the-ballerina': { light: require('@/assets/images/exercises-studio/the-ballerina.png'), dark: require('@/assets/images/exercises-dark/the-ballerina.png') },
+  'seated-hip-flexor-raises': { light: require('@/assets/images/exercises-studio/seated-hip-flexor-raises.png'), dark: require('@/assets/images/exercises-dark/seated-hip-flexor-raises.png') },
 };

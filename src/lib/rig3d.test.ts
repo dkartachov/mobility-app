@@ -42,6 +42,7 @@ import {
   RESTING_COSSACK_SQUAT_3D,
   REVERSE_CLAMSHELLS_3D,
   REVERSE_SCORPION_3D,
+  SEATED_HIP_FLEXOR_RAISES_3D,
   SEATED_HIP_INTERNAL_ROTATION_3D,
   SEATED_PIKE_STRETCH_3D,
   SHOULDER_ABDUCTION_3D,
@@ -4421,6 +4422,64 @@ describe('3D clips', () => {
     for (let t = 0; t <= durationOf(clip); t += 10) {
       expect(frameAt(clip, view, t).slots.find((slot) => slot.part === 'head')!.d.split('Z').filter((piece) => piece !== '')).toHaveLength(1);
     }
+  });
+
+  it('sits tall with planted hands, lifts one straight leg at a time over the yoga block to the other side and back, and holds one draw order in seated hip flexor raises', () => {
+    const clip = SEATED_HIP_FLEXOR_RAISES_3D;
+    const [block] = clip.scenery!;
+    const skeletons = samples(clip).map(solvePose);
+    const start = skeletons[0];
+    // Starts with both legs resting on the floor to the right of the yoga block.
+    expect(start.rightLeg[2][1]).toBeLessThan(15);
+    expect(start.leftLeg[2][1]).toBeLessThan(15);
+    expect(start.rightLeg[2][2]).toBeGreaterThan(block.to[2]);
+    expect(start.leftLeg[2][2]).toBeGreaterThan(block.to[2]);
+    // Both legs cross completely to the left side of the block and return.
+    expect(Math.min(...skeletons.map((s) => s.rightLeg[2][2]))).toBeLessThan(block.from[2]);
+    expect(Math.min(...skeletons.map((s) => s.leftLeg[2][2]))).toBeLessThan(block.from[2]);
+    for (const { spine, rightLeg, leftLeg, rightArm, leftArm } of skeletons) {
+      // Torso stays upright and hands stay planted beside the hips.
+      expect(spine[spine.length - 1][1] - spine[0][1]).toBeGreaterThan(SKELETON.torso - 2);
+      expect(distance(rightArm[2], start.rightArm[2])).toBeCloseTo(0);
+      expect(distance(leftArm[2], start.leftArm[2])).toBeCloseTo(0);
+      expect(rightArm[2][1]).toBeLessThan(15);
+      expect(leftArm[2][1]).toBeLessThan(15);
+      // Both knees stay straight, and any leg passing over the block clears its top cleanly.
+      for (const leg of [rightLeg, leftLeg]) {
+        expect(angleAt(leg[0], leg[1], leg[2])).toBeGreaterThan(175);
+        for (let step = 0; step <= 10; step++) {
+          const u = step / 10;
+          const x = leg[1][0] + (leg[2][0] - leg[1][0]) * u;
+          const y = leg[1][1] + (leg[2][1] - leg[1][1]) * u;
+          const z = leg[1][2] + (leg[2][2] - leg[1][2]) * u;
+          if (x >= block.from[0] && x <= block.to[0] && z >= block.from[2] && z <= block.to[2]) {
+            expect(y).toBeGreaterThan(block.to[1] + 10);
+          }
+        }
+      }
+    }
+    // Still frame: left leg raised high over the block while the right leg rests on the floor.
+    const still = solvePose(clip.keyframes[clip.stillFrame].pose);
+    expect(still.leftLeg[2][1]).toBeGreaterThan(block.to[1] + 40);
+    expect(still.rightLeg[2][1]).toBeLessThan(15);
+    // One draw order and a steady head (nose never flickers) all the way through.
+    expect(new Set(drawOrders(clip)).size).toBe(1);
+    const view = viewOf(clip.camera);
+    // Depth-sorted yoga block sits behind both legs when they rest on the near side, between them
+    // in the split pose, and in front of both legs when both rest on the far side.
+    const startFrame = frameAt(clip, view, 0);
+    const splitFrame = frameAt(clip, view, 1700);
+    const bothLeftFrame = frameAt(clip, view, 3200);
+    expect(startFrame.sceneryAfter).toBe(-1);
+    expect(splitFrame.slots[splitFrame.sceneryAfter]?.part).toBe('leftLeg');
+    expect(bothLeftFrame.slots[bothLeftFrame.sceneryAfter]?.part).toBe('rightLeg');
+    const headSubpaths = new Set<number>();
+    for (let t = 0; t <= durationOf(clip); t += 10) {
+      headSubpaths.add(
+        frameAt(clip, view, t).slots.find((slot) => slot.part === 'head')!.d.split('Z').filter((piece) => piece !== '').length
+      );
+    }
+    expect(headSubpaths.size).toBe(1);
   });
 
   it('keeps each post-workout chill clip neutral, unclipped, with one draw order and a steady head', () => {
