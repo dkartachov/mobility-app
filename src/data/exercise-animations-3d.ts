@@ -7124,7 +7124,7 @@ const HIP_FLEXOR_LIFT = 30;
 /** Pointed toes: keeps the foot cleanly aligned with the straight leg and clear of the floor when resting. */
 const HIP_FLEXOR_ANKLE = -65;
 /** Medium-height blue yoga block centered around mid-shin between the two resting leg positions. */
-const HIP_FLEXOR_BLOCK: Block = { from: [142, 0, -12], to: [166, 38, 12], color: 'blue' };
+const HIP_FLEXOR_BLOCK: Block = { from: [142, 0, -12], to: [166, 38, 12], color: 'blue', depthSort: true };
 const HIP_FLEXOR_STEPS = 8;
 
 const hipFlexorLeg = (side: 1 | -1, sweep: number, lift: number): LegPose => {

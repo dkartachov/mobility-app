@@ -18,7 +18,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { useColorScheme } from '@/lib/theme-preference';
 import { useExperimentalUi } from '@/lib/ui-style-preference';
-import { figureSlotCount, frameAt, stageClip, trailedPart, type Clip3D, type FigureFrame, type Part } from '@/lib/rig3d';
+import { figureSlotCount, frameAt, stageClip, trailedPart, type Clip3D, type FigureFrame, type Part, type SceneryFace } from '@/lib/rig3d';
 
 /** The time at which a clip arrives at its nth keyframe. Its whole length, for the last one. */
 function keyframeTime(clip: Clip3D, index: number): number {
@@ -322,6 +322,8 @@ export function ExerciseFigure3D({
   const view = stage.view;
   // One for each part of the body, and each hand or thumb the clip draws on its own.
   const slots = useMemo(() => Array.from({ length: figureSlotCount(clip) }, (_, index) => index), [clip]);
+  const staticScenery = useMemo(() => stage.scenery.filter((face) => !face.depthSort), [stage.scenery]);
+  const depthScenery = useMemo(() => stage.scenery.filter((face) => face.depthSort), [stage.scenery]);
 
   const frame = useDerivedValue(() => frameAt(clip, view, time.get()));
   const shadow = useAnimatedProps(() => ({ d: frame.get().shadow }));
@@ -341,10 +343,13 @@ export function ExerciseFigure3D({
         {clip.follow && <AnimatedPath animatedProps={floor} fill="none" stroke={colors.scenery.mid} strokeWidth={FLOOR_LINE} strokeLinecap="round" />}
         <AnimatedPath animatedProps={shadow} fill={colors.shadow} opacity={0.14} />
         {/* Outlined in its own color, which closes the hairline gaps between the sides of a block. */}
-        {stage.scenery.map((face, i) => {
+        {staticScenery.map((face, i) => {
           const fill = (face.color === 'blue' ? colors.blueBlock : colors.scenery)[face.tone];
           return <Path key={i} d={face.d} fill={fill} stroke={fill} strokeWidth={2} strokeLinejoin="round" />;
         })}
+        {depthScenery.map((face, i) => (
+          <DepthSceneryFace key={`under-${i}`} frame={frame} after={-1} face={face} colors={colors} />
+        ))}
         {stage.tape.strip !== '' && (
           <>
             <Path d={stage.tape.strip} fill={colors.tape.strip} stroke={colors.tape.strip} strokeWidth={1} strokeLinejoin="round" />
@@ -352,7 +357,7 @@ export function ExerciseFigure3D({
           </>
         )}
         {slots.map((index) => (
-          <Slot
+          <SlotWithScenery
             key={index}
             frame={frame}
             index={index}
@@ -361,6 +366,7 @@ export function ExerciseFigure3D({
             phone={clip.phone !== undefined}
             dumbbells={clip.dumbbells !== undefined}
             bands={clip.miniBand !== undefined || clip.handBand !== undefined}
+            depthScenery={depthScenery}
             colors={colors}
           />
         ))}
@@ -368,6 +374,36 @@ export function ExerciseFigure3D({
       </Svg>
       {clip.partner && <PartnerBadge colors={colors} />}
     </View>
+  );
+}
+
+function DepthSceneryFace({
+  frame,
+  after,
+  face,
+  colors,
+}: {
+  frame: SharedValue<FigureFrame>;
+  after: number;
+  face: SceneryFace;
+  colors: FigurePalette;
+}) {
+  const props = useAnimatedProps(() => ({ d: frame.get().sceneryAfter === after ? face.d : '' }));
+  const fill = (face.color === 'blue' ? colors.blueBlock : colors.scenery)[face.tone];
+  return <AnimatedPath animatedProps={props} fill={fill} stroke={fill} strokeWidth={2} strokeLinejoin="round" />;
+}
+
+function SlotWithScenery({
+  depthScenery,
+  ...props
+}: Parameters<typeof Slot>[0] & { depthScenery: SceneryFace[] }) {
+  return (
+    <>
+      <Slot {...props} />
+      {depthScenery.map((face, i) => (
+        <DepthSceneryFace key={i} frame={props.frame} after={props.index} face={face} colors={props.colors} />
+      ))}
+    </>
   );
 }
 

@@ -206,7 +206,7 @@ export function framedJoints(skeleton: Skeleton, fit: Camera['fit']): Vec3[] {
  * square to the room, from one corner to the opposite one. Blocks are drawn behind the figure, so
  * pick a camera that looks past the figure at them rather than through them.
  */
-export type Block = { from: Vec3; to: Vec3; color?: 'blue' };
+export type Block = { from: Vec3; to: Vec3; color?: 'blue'; depthSort?: boolean };
 
 export type Clip3D = {
   view: '3d';
@@ -426,6 +426,8 @@ export type FigureFrame = {
   dumbbells: { rightArm: DumbbellFrame; leftArm: DumbbellFrame };
   /** Lines across the mat that slide by under a figure the camera follows, to stroke. Empty otherwise. */
   floor: string;
+  /** Slot index after which a `depthSort` scenery block is drawn, or -1 to draw it under the whole figure. */
+  sceneryAfter: number;
 };
 
 /**
@@ -2206,6 +2208,7 @@ export function traceFigure(
     bandBehind: '',
     bandSlot: 0,
     floor: '',
+    sceneryAfter: -1,
     phone: phoneShape(skeleton, view, phone, reading),
     dumbbells: {
       rightArm: dumbbells && dumbbells.includes('rightHand') ? dumbbellShape(view, skeleton.rightArm, skeleton.rightPalmFacing) : NO_DUMBBELL,
@@ -2304,6 +2307,26 @@ export function frameAt(clip: Clip3D, view: Mat3, timeMs: number): FigureFrame {
     frame.strap += band.over;
   }
   if (clip.follow) frame.floor = floorMarks(view, travel, travelOf(clip, clip.keyframes[clip.keyframes.length - 1].pose));
+  if (clip.scenery) {
+    let depthBlock: Block | undefined;
+    for (let i = 0; i < clip.scenery.length; i++) {
+      if (clip.scenery[i].depthSort) {
+        depthBlock = clip.scenery[i];
+        break;
+      }
+    }
+    if (depthBlock) {
+      const blockDepth = project(view, lerpVec(depthBlock.from, depthBlock.to, 0.5))[2];
+      const blockTop = Math.max(depthBlock.from[1], depthBlock.to[1]);
+      for (let i = 0; i < frame.slots.length; i++) {
+        const slot = frame.slots[i];
+        if (slot.hand || (slot.part !== 'rightLeg' && slot.part !== 'leftLeg')) continue;
+        const leg = slot.part === 'rightLeg' ? skeleton.rightLeg : skeleton.leftLeg;
+        const shin = lerpVec(leg[1], leg[2], 0.5);
+        if (shin[1] < blockTop && project(view, shin)[2] < blockDepth) frame.sceneryAfter = i;
+      }
+    }
+  }
   return frame;
 }
 
@@ -2324,7 +2347,7 @@ const MAT_MARGIN = 55;
 const MAT_MIN_HALF_WIDTH = 70;
 
 /** One side of a block, as the camera sees it. Tops are lightest, and of the sides, the one turned more toward the camera. */
-export type SceneryFace = { d: string; tone: 'light' | 'mid' | 'dark'; color?: 'blue' };
+export type SceneryFace = { d: string; tone: 'light' | 'mid' | 'dark'; color?: 'blue'; depthSort?: boolean };
 
 /**
  * The sides of a block: which four corners, the axis it faces along and which way. Corner `i` takes
@@ -2383,7 +2406,12 @@ function sceneryFaces(blocks: readonly Block[], view: Mat3): SceneryFace[] {
       // The bottom row of the view is how far along each of the room's axes points toward the camera.
       if (view[6 + face.axis] * face.sign <= 1e-6) continue;
       const tone = face.axis === 1 ? 'light' : Math.abs(view[6 + face.axis]) >= Math.abs(view[8 - face.axis]) ? 'mid' : 'dark';
-      faces.push({ d: polygon(face.corners.map((i) => [corners[i][0], corners[i][1]])), tone, ...(block.color ? { color: block.color } : {}) });
+      faces.push({
+        d: polygon(face.corners.map((i) => [corners[i][0], corners[i][1]])),
+        tone,
+        ...(block.color ? { color: block.color } : {}),
+        ...(block.depthSort ? { depthSort: true } : {}),
+      });
     }
   }
   return faces;

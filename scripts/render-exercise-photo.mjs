@@ -120,9 +120,13 @@ let body = `<rect x="-100000" y="-100000" width="200000" height="200000" fill="$
 body += `<path d="${stage.mat}" fill="${COLORS.mat}" stroke="${COLORS.mat}" stroke-width="10" stroke-linejoin="round"/>`;
 if (frame.floor) body += `<path d="${frame.floor}" fill="none" stroke="${COLORS.scenery.mid}" stroke-width="${FLOOR_LINE}" stroke-linecap="round"/>`;
 body += `<path d="${frame.shadow}" fill="${COLORS.shadow}" opacity="0.14"/>`;
-for (const face of stage.scenery) {
+const scenerySvg = (face) => {
   const fill = (face.color === 'blue' ? COLORS.blueBlock : COLORS.scenery)[face.tone];
-  body += `<path d="${face.d}" fill="${fill}" stroke="${fill}" stroke-width="2" stroke-linejoin="round"/>`;
+  return `<path d="${face.d}" fill="${fill}" stroke="${fill}" stroke-width="2" stroke-linejoin="round"/>`;
+};
+const depthScenery = stage.scenery.filter((face) => face.depthSort);
+for (const face of stage.scenery) {
+  if (!face.depthSort || frame.sceneryAfter === -1) body += scenerySvg(face);
 }
 if (stage.tape.strip) {
   body += `<path d="${stage.tape.strip}" fill="${COLORS.tape.strip}" stroke="${COLORS.tape.strip}" stroke-width="1" stroke-linejoin="round"/>`;
@@ -168,6 +172,9 @@ for (const [index, slot] of frame.slots.entries()) {
     // The strap goes behind the phone, like an armband, so it doesn't hide the reading.
     if (phone.band) body += `<path d="${phone.band}" fill="none" stroke="${COLORS.phone.band}" stroke-width="5" stroke-linecap="round"/>`;
     body += phoneSvg;
+  }
+  if (depthScenery.length > 0 && frame.sceneryAfter === index) {
+    for (const face of depthScenery) body += scenerySvg(face);
   }
 }
 if (frame.strap) {

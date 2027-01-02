@@ -4448,6 +4448,14 @@ describe('3D clips', () => {
     // One draw order and a steady head (nose never flickers) all the way through.
     expect(new Set(drawOrders(clip)).size).toBe(1);
     const view = viewOf(clip.camera);
+    // Depth-sorted yoga block sits behind both legs when they rest on the near side, between them
+    // in the split pose, and in front of both legs when both rest on the far side.
+    const startFrame = frameAt(clip, view, 0);
+    const splitFrame = frameAt(clip, view, 1700);
+    const bothLeftFrame = frameAt(clip, view, 3200);
+    expect(startFrame.sceneryAfter).toBe(-1);
+    expect(splitFrame.slots[splitFrame.sceneryAfter]?.part).toBe('leftLeg');
+    expect(bothLeftFrame.slots[bothLeftFrame.sceneryAfter]?.part).toBe('rightLeg');
     const headSubpaths = new Set<number>();
     for (let t = 0; t <= durationOf(clip); t += 10) {
       headSubpaths.add(
