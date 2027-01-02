@@ -7152,9 +7152,9 @@ const hipFlexorLift = (t: number) => HIP_FLEXOR_LIFT * Math.pow(Math.sin(Math.PI
 
 export const SEATED_HIP_FLEXOR_RAISES_3D: Clip3D = {
   view: '3d',
-  // Lower front three-quarter view: shows the upright torso, straight lifted leg clearing the
-  // blue yoga block, and side-to-side swivel cleanly.
-  camera: { yaw: 48, pitch: 24 },
+  // Side-three-quarter elevated view: keeps projected leg length consistent across both sides
+  // while clearly showing the upright torso, straight lift over the blue block, and side-to-side swivel.
+  camera: { yaw: 28, pitch: 28 },
   scenery: [HIP_FLEXOR_BLOCK],
   highlight: ['rightLeg', 'leftLeg'],
   // The near right thigh comes off the front of the hips toward the camera, while the far left
