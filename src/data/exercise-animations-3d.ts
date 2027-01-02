@@ -7157,10 +7157,11 @@ export const SEATED_HIP_FLEXOR_RAISES_3D: Clip3D = {
   camera: { yaw: 48, pitch: 24 },
   scenery: [HIP_FLEXOR_BLOCK],
   highlight: ['rightLeg', 'leftLeg'],
-  // Both thighs come off the front of the hips toward the camera, so keep them over the torso,
-  // and keep the far left leg behind the near right arm and right leg across the whole cycle.
-  over: ['rightLeg', 'leftLeg'],
+  // The near right thigh comes off the front of the hips toward the camera, while the far left
+  // leg tucks behind the hip socket, near arm, and near leg across the whole cycle.
+  over: ['rightLeg'],
   behind: [
+    ['leftLeg', 'torso'],
     ['leftLeg', 'rightArm'],
     ['leftLeg', 'rightLeg'],
   ],
