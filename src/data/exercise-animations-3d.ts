@@ -487,32 +487,36 @@ export const STRAIGHT_LEG_RAISE_3D: Clip3D = {
   ],
 };
 
-// --- Active straight leg raise: the same lift with no strap, the leg's own muscles raising it, arms by the sides ---
+// --- Active straight leg raise: alternating legs lifting by themselves with no strap, arms by the sides ---
 
-/** The right leg straight and raised this far from the floor, the arms resting on the floor by the sides, palms down. */
-const activeLegRaisedAt = (degrees: number): Pose3 => ({
+/** One straight leg raised this far from the floor and the other flat, arms resting by the sides, palms down. */
+const activeLegRaisedAt = (side: 'rightLeg' | 'leftLeg', degrees: number): Pose3 => ({
   ...LYING_ON_BACK,
-  rightLeg: { flex: degrees + LEG_FLAT.flex! },
-  leftLeg: LEG_FLAT,
+  rightLeg: side === 'rightLeg' ? { flex: degrees + LEG_FLAT.flex! } : LEG_FLAT,
+  leftLeg: side === 'leftLeg' ? { flex: degrees + LEG_FLAT.flex! } : LEG_FLAT,
   pins: KNEE_TO_CHEST_FLAT.pins,
 });
-const ACTIVE_LEG_DOWN = activeLegRaisedAt(0);
+const ACTIVE_LEG_DOWN = activeLegRaisedAt('rightLeg', 0);
 /** A little short of where the strap takes it: a leg lifts less far by itself than it can be pulled. */
-const ACTIVE_LEG_UP = activeLegRaisedAt(65);
+const ACTIVE_RIGHT_LEG_UP = activeLegRaisedAt('rightLeg', 65);
+const ACTIVE_LEFT_LEG_UP = activeLegRaisedAt('leftLeg', 65);
 
 export const ACTIVE_STRAIGHT_LEG_RAISE_3D: Clip3D = {
   view: '3d',
-  // From the side and a little above, where the leg's swing up is flat on the screen.
+  // From the side and a little above, where each leg's swing up is flat on the screen.
   camera: { yaw: 10, pitch: 16 },
-  highlight: ['rightLeg'],
-  trail: 'rightFoot',
+  highlight: ['rightLeg', 'leftLeg'],
   stillFrame: 2,
-  // Up, a short hold at the top, and a slower way down, as the instructions ask.
+  // Up, a short hold at the top, and a slower way down, alternating legs, as the instructions ask.
   keyframes: [
     { ms: 0, pose: ACTIVE_LEG_DOWN },
     { ms: 300, pose: ACTIVE_LEG_DOWN },
-    { ms: 1500, pose: ACTIVE_LEG_UP },
-    { ms: 500, pose: ACTIVE_LEG_UP },
+    { ms: 1500, pose: ACTIVE_RIGHT_LEG_UP },
+    { ms: 500, pose: ACTIVE_RIGHT_LEG_UP },
+    { ms: 2200, pose: ACTIVE_LEG_DOWN },
+    { ms: 300, pose: ACTIVE_LEG_DOWN },
+    { ms: 1500, pose: ACTIVE_LEFT_LEG_UP },
+    { ms: 500, pose: ACTIVE_LEFT_LEG_UP },
     { ms: 2200, pose: ACTIVE_LEG_DOWN },
   ],
 };

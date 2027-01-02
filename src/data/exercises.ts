@@ -1140,12 +1140,12 @@ const ALL_EXERCISES: Exercise[] = [
     instructions: [
       'Lie on your back with both legs straight and your arms by your sides',
       'Lift one leg as high as you can without help, keeping the knee straight',
-      'Lower it slowly and keep repeating, then switch sides',
+      'Lower it slowly, lift the other leg, and keep alternating',
     ],
     photo: require('@/assets/images/exercises/active-straight-leg-raise.png'),
     animation: ACTIVE_STRAIGHT_LEG_RAISE_3D,
-    twoSided: true,
     active: true,
+    oneMinuteOnly: true,
   },
   {
     id: 'elephant-walk',
