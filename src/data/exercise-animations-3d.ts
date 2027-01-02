@@ -7123,8 +7123,8 @@ const HIP_FLEXOR_SWEEP = 21;
 const HIP_FLEXOR_LIFT = 30;
 /** Pointed toes: keeps the foot cleanly aligned with the straight leg and clear of the floor when resting. */
 const HIP_FLEXOR_ANKLE = -65;
-/** Medium-height yoga block centered around mid-shin between the two resting leg positions. */
-const HIP_FLEXOR_BLOCK: Block = { from: [142, 0, -12], to: [166, 38, 12] };
+/** Medium-height blue yoga block centered around mid-shin between the two resting leg positions. */
+const HIP_FLEXOR_BLOCK: Block = { from: [142, 0, -12], to: [166, 38, 12], color: 'blue' };
 const HIP_FLEXOR_STEPS = 8;
 
 const hipFlexorLeg = (side: 1 | -1, sweep: number, lift: number): LegPose => {
@@ -7152,16 +7152,19 @@ const hipFlexorLift = (t: number) => HIP_FLEXOR_LIFT * Math.pow(Math.sin(Math.PI
 
 export const SEATED_HIP_FLEXOR_RAISES_3D: Clip3D = {
   view: '3d',
-  // Elevated front three-quarter view: both the straight lifted leg clearing the block and the
-  // side-to-side swivel read clearly, and the block stays clear of the resting legs on both sides.
-  camera: { yaw: 68, pitch: 34 },
+  // Lower front three-quarter view: shows the upright torso, straight lifted leg clearing the
+  // blue yoga block, and side-to-side swivel cleanly.
+  camera: { yaw: 48, pitch: 24 },
   scenery: [HIP_FLEXOR_BLOCK],
   highlight: ['rightLeg', 'leftLeg'],
   trail: 'leftFoot',
   // Both thighs come off the front of the hips toward the camera, so keep them over the torso,
-  // and keep the nearer right leg in front of the left leg across the whole cycle.
+  // and keep the far left leg behind the near right arm and right leg across the whole cycle.
   over: ['rightLeg', 'leftLeg'],
-  behind: [['leftLeg', 'rightLeg']],
+  behind: [
+    ['leftLeg', 'rightArm'],
+    ['leftLeg', 'rightLeg'],
+  ],
   // Mid-lift apex of the left leg crossing over the yoga block.
   stillFrame: 1 + HIP_FLEXOR_STEPS / 2,
   keyframes: [

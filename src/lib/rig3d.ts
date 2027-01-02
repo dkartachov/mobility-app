@@ -206,7 +206,7 @@ export function framedJoints(skeleton: Skeleton, fit: Camera['fit']): Vec3[] {
  * square to the room, from one corner to the opposite one. Blocks are drawn behind the figure, so
  * pick a camera that looks past the figure at them rather than through them.
  */
-export type Block = { from: Vec3; to: Vec3 };
+export type Block = { from: Vec3; to: Vec3; color?: 'blue' };
 
 export type Clip3D = {
   view: '3d';
@@ -2324,7 +2324,7 @@ const MAT_MARGIN = 55;
 const MAT_MIN_HALF_WIDTH = 70;
 
 /** One side of a block, as the camera sees it. Tops are lightest, and of the sides, the one turned more toward the camera. */
-export type SceneryFace = { d: string; tone: 'light' | 'mid' | 'dark' };
+export type SceneryFace = { d: string; tone: 'light' | 'mid' | 'dark'; color?: 'blue' };
 
 /**
  * The sides of a block: which four corners, the axis it faces along and which way. Corner `i` takes
@@ -2383,7 +2383,7 @@ function sceneryFaces(blocks: readonly Block[], view: Mat3): SceneryFace[] {
       // The bottom row of the view is how far along each of the room's axes points toward the camera.
       if (view[6 + face.axis] * face.sign <= 1e-6) continue;
       const tone = face.axis === 1 ? 'light' : Math.abs(view[6 + face.axis]) >= Math.abs(view[8 - face.axis]) ? 'mid' : 'dark';
-      faces.push({ d: polygon(face.corners.map((i) => [corners[i][0], corners[i][1]])), tone });
+      faces.push({ d: polygon(face.corners.map((i) => [corners[i][0], corners[i][1]])), tone, ...(block.color ? { color: block.color } : {}) });
     }
   }
   return faces;

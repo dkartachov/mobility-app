@@ -30,6 +30,7 @@ const PALETTES = {
     accent: '#F08A4B',
     strap: '#D9443B',
     scenery: { light: '#C9DDD9', mid: '#B4CFCA', dark: '#A3C2BC' },
+    blueBlock: { light: '#5E9CE0', mid: '#3F7EC4', dark: '#2D62A0' },
     phone: { body: '#22302E', screen: '#8FB5AE', reading: '#13211F', band: '#3E4D4B' },
     tape: { strip: '#E9C46A', marks: '#5B4A1E' },
     dumbbell: { handle: '#3E4D4B', weight: '#22302E' },
@@ -43,6 +44,7 @@ const PALETTES = {
     accent: '#C4653F',
     strap: '#B33A2E',
     scenery: { light: '#D8D0C0', mid: '#C8BFAE', dark: '#B7AD9A' },
+    blueBlock: { light: '#6298D4', mid: '#457BB8', dark: '#316096' },
     phone: { body: '#262522', screen: '#9AA89F', reading: '#191917', band: '#494640' },
     tape: { strip: '#D9B662', marks: '#5B4A1E' },
     dumbbell: { handle: '#494640', weight: '#262522' },
@@ -56,6 +58,7 @@ const PALETTES = {
     accent: '#D99B43',
     strap: '#E06C61',
     scenery: { light: '#35312B', mid: '#2C2823', dark: '#23201C' },
+    blueBlock: { light: '#6BA7E5', mid: '#4B85C4', dark: '#34649A' },
     phone: { body: '#3B3731', screen: '#7D8E86', reading: '#141311', band: '#57524A' },
     tape: { strip: '#C9A452', marks: '#3D3114' },
     dumbbell: { handle: '#57524A', weight: '#3B3731' },
@@ -118,7 +121,8 @@ body += `<path d="${stage.mat}" fill="${COLORS.mat}" stroke="${COLORS.mat}" stro
 if (frame.floor) body += `<path d="${frame.floor}" fill="none" stroke="${COLORS.scenery.mid}" stroke-width="${FLOOR_LINE}" stroke-linecap="round"/>`;
 body += `<path d="${frame.shadow}" fill="${COLORS.shadow}" opacity="0.14"/>`;
 for (const face of stage.scenery) {
-  body += `<path d="${face.d}" fill="${COLORS.scenery[face.tone]}" stroke="${COLORS.scenery[face.tone]}" stroke-width="2" stroke-linejoin="round"/>`;
+  const fill = (face.color === 'blue' ? COLORS.blueBlock : COLORS.scenery)[face.tone];
+  body += `<path d="${face.d}" fill="${fill}" stroke="${fill}" stroke-width="2" stroke-linejoin="round"/>`;
 }
 if (stage.tape.strip) {
   body += `<path d="${stage.tape.strip}" fill="${COLORS.tape.strip}" stroke="${COLORS.tape.strip}" stroke-width="1" stroke-linejoin="round"/>`;
